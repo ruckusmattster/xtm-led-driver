@@ -17,8 +17,8 @@ The design is complete and checked. Nothing has been fabricated.
 | --- | --- |
 | Circuit design and calculations | Done. `design/calc.py` asserts its limits |
 | Schematics (as code) | Done. 0 ERC errors on both boards |
-| Part numbers and BOMs | Every numbered part checked against a distributor or maker page (29 Sep 2026). 22 part types are bought by description |
-| PCB layout | Done by script. 0 DRC errors, 0 unconnected. A KiCad 9 DRC run on 22 Oct 2026 showed only silkscreen warnings and schematic-parity notes (there is no KiCad schematic) |
+| Part numbers and BOMs | Every numbered part checked against a distributor or maker page (29 Sep 2026). 18 part types are bought by description |
+| PCB layout | Done by script. **Both boards need the layout run again** for the December review changes (Board A's labels, Board B rev 3); the files in `layout/out/` are from before them |
 | Board A firmware 1.2 | Builds (62 KB of 126 KB). 97,194 + 85 + 135 host-test checks pass. **Never run on hardware** |
 | Board B firmware | All four fixture configs validate. Unit, end-to-end and ESP32-S3 builds pass in CI |
 | Fabrication, assembly, bring-up, flicker tests | Not started |
@@ -47,6 +47,11 @@ The design is complete and checked. Nothing has been fabricated.
     fixture*) and add vents, a fan or an insulated heatsink if it runs over 90 °C.
   - **Check D1's clamping voltage against the buck regulators' input rating** in their
     datasheets.
+- **Board B rev 3** ([changelog](CHANGELOG.md)): input capacitor and ferrite at J1, 1 kΩ on the
+  link's TX and BOOT0, no vias near the mounting holes, fiducials spread out, front labels. The
+  netlist and BOMs are updated; **run `layout/run_layout.bat`** (both boards) and check Board B's
+  previews: C2 and FB1 beside J1, D1 facing FB1, R11 by the encoder, the front labels clear of
+  pads, and no via within 3.6 mm of H1 or H2.
 
 ## Known risks once built
 

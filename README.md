@@ -115,7 +115,7 @@ about 13% more light, from 5 µA at the bottom to 1.4 A at the top.
 | **Top** | <img src="docs/images/board-a-top.png" alt="Board A top" width="400"> | <img src="docs/images/board-b-top.png" alt="Board B top" width="330"> |
 | **Bottom** | <img src="docs/images/board-a-bottom.png" alt="Board A bottom" width="400"> | <img src="docs/images/board-b-iso-bottom.png" alt="Board B bottom with the ESP32-S3-Zero sockets" width="330"> |
 | Size | 90 × 60 mm, 4 layers, ENIG | 60 × 45 mm, 2 layers, ENIG |
-| Parts | 206 on 96 nets | 42 on 32 nets |
+| Parts | 206 on 96 nets | 43 on 32 nets |
 | Does | 48 V in, tracking buck, four sinks, protection, fades, calibration | Wi-Fi and Home Assistant, knob, sync, status LED |
 | Key parts | STM32G431CBU6, DAC80504, OPA4388, 2 × LMR38020, NDT3055L, WSK2512 | Waveshare ESP32-S3-Zero-M on sockets, Bourns PEC11R encoder |
 | Layout result | 0 DRC errors, 0 unconnected | 0 DRC errors, 0 unconnected |

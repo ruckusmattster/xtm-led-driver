@@ -21,7 +21,9 @@ def build():
     b.add("J1", "IDC2x5", {"1": "+5V5_IN", "2": "GND", "3": "+5V5_IN", "4": "GND", "5": "TXD_A", "6": "GND",
                            "7": "RXD_A", "8": "BOOT0_A", "9": "A_OK", "10": "NRST_A"}, s,
           note="Same pinout as Board A's J3; a straight-through ribbon")
-    b.two("FB1", "FB600_2A", "+5V5_IN", "+5V5_F", s)
+    b.two("C2", "C_10U", "+5V5_IN", "GND", s,
+          note="At J1: damps the ribbon's inductance on hot-plug and gives FB1 a capacitor on its input side")
+    b.two("FB1", "FB600_2A", "+5V5_IN", "+5V5_F", s, note="Next to J1, so the filtering happens at the connector")
     b.add("D1", "B5819W", {"1": "+5V_SYS", "2": "+5V5_F"}, s,
           note="Keeps the module's USB 5 V (its 5V pin) out of Board A when it's powered from USB")
     b.two("C1", "C_10U", "+5V_SYS", "GND", s, note="At U1's 5V pin")
@@ -56,9 +58,12 @@ def build():
         b.two(res, rkey, "+3V3", f"{net}_A", s)
         b.add(led, key, {"1": net, "2": f"{net}_A"}, s)
     # link to Board A
-    b.two("R18", "R_100", "LINK_TX", "RXD_A", s)
+    # 1k on the two lines the ESP32 drives high (TX idles high; BOOT0 is driven): with the module on USB
+    # and Board A unpowered they would otherwise push ~25 mA into Board A's pin clamps. 1k into the
+    # STM32's input and the ribbon is a ~0.1 us edge, nothing at 115200 baud.
+    b.two("R18", "R_1K", "LINK_TX", "RXD_A", s, note="1k: limits current into an unpowered Board A")
     b.two("R19", "R_100", "TXD_A", "LINK_RX", s)
-    b.two("R20", "R_100", "BOOT0_OUT", "BOOT0_A", s)
+    b.two("R20", "R_1K", "BOOT0_OUT", "BOOT0_A", s, note="1k: limits current into an unpowered Board A")
     b.two("R21", "R_100", "A_OK", "A_OK_IN", s)
     b.two("R22", "R_100K", "A_OK_IN", "GND", s, note="Unplugged ribbon reads as 'Board A not OK'")
     b.two("R23", "R_100", "NRST_OUT", "NRST_A", s, note="IO10 is driven open-drain by firmware")

@@ -1,7 +1,44 @@
 # Changelog
 
-Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 2**. Nothing
+Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 3**. Nothing
 has been fabricated yet.
+
+## Board B rev 3: fixes from the Board B layout review (18 December 2026)
+
+From an outside review of Board B's layout, each point checked against the board file first.
+**The layout outputs in `layout/out/board_b/` are still rev 2 until the layout is run again**
+(`layout/run_layout.bat board_b`).
+
+Circuit (netlist and BOMs regenerated; 43 parts, 0 ERC errors):
+
+- **C2, 10 µF on +5V5_IN at J1**, and FB1 moved beside J1, so the ferrite filters at the connector
+  and has a capacitor on its input side. In rev 2 FB1 sat about 30 mm from J1 with no capacitor before
+  it.
+- **R18 (LINK_TX) and R20 (BOOT0) are 1 kΩ**, was 100 Ω. With the module on USB, the ribbon in and
+  Board A unpowered, those two lines idle high and pushed about 25 mA into Board A's pin clamps. At
+  115200 baud 1 kΩ costs nothing, and BOOT0 driven high still reaches 3.0 V over Board A's 10k
+  pull-down. R23 (NRST) stays 100 Ω: IO10 is open-drain and never drives high.
+
+Layout script:
+
+- **No vias or tracks within 3.6 mm of the M3 holes.** The stitching grid had put GND vias 0.31 mm
+  from both drills, and others inside the hole courtyards, under the screw head. Rule areas now keep
+  them out, the stitching grid and fan-out skip those squares, and `board_b.kicad_dru` gains a
+  0.5 mm hole-clearance rule for unplated holes, so DRC catches it if it happens again. (Board A's
+  nearest via to a mounting hole is 1.9 mm from the drill.)
+- **D1** may now turn 180° and 270°, so it faces FB1 instead of making +5V5_F loop round it.
+- **R11** (the encoder switch's pull-up) goes beside the switch pin; ENC_SW_RAW no longer crosses the
+  bottom pour twice.
+- **Fiducials** near three corners, at least 4 mm from the edges (rev 2 had two of them 10 mm apart in
+  one corner, one 2 mm from the edge).
+- **J1** moved 0.5 mm in, so its pin-1 mark no longer runs off the board edge.
+- **Front silkscreen** names J3 (SYNC), J4's pins and the test pads TP1–TP3; the back says rev 3.
+- **Plot setting** "subtract solder mask from silkscreen" is on for both boards. The Gerber export
+  already did this (`--subtract-soldermask`), so the fab files were never affected.
+
+Not changed: the encoder's mounting-lug holes. The repo already says to test-fit a real PEC11R on a
+1:1 print; do that before ordering. Some references (R13, R20, D4 in rev 2) may still end up on the
+fab layer only where there's no room.
 
 ## Board A parts and labels after the review (18 December 2026)
 
