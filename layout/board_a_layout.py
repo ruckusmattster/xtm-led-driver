@@ -354,14 +354,31 @@ def finish(L):
 
 
 def labels(L):
-    """Silkscreen text: connector polarity, the 48 V warning, board name and revision."""
+    """Silkscreen text: connector polarity, the 48 V warning, board name and revision.
+
+    J1 (48 V in) and J2 (LED out) are the same plug, so each says what it is in large letters on
+    both sides of the board, beside the connector where a plug goes in. Keep their pin 1s opposite
+    (+48 V on J1, LED- on J2): a swapped plug then puts the supply across the sinks' FETs (48 V of
+    their 60 V) and leaves the LED unpowered. With matching pinouts, the supply would reach the
+    48 V rail backwards through the buck and drive the LED with nothing limiting its current."""
     j1a, j1b = L.pad_xy("J1", "1"), L.pad_xy("J1", "2")
-    L.text("+48V", j1a[0], j1a[1] - 3.0, 1.0, bold=True)
-    L.text("GND", j1b[0], j1b[1] - 3.0, 1.0, bold=True)
+    L.text("+48V", j1a[0], j1a[1] - 3.0, 1.2, bold=True)
+    L.text("GND", j1b[0], j1b[1] - 3.0, 1.2, bold=True)
     j2a, j2b = L.pad_xy("J2", "1"), L.pad_xy("J2", "2")
-    L.text("LED-", j2a[0] - 1.0, j2a[1] - 3.2, 1.0, bold=True)
-    L.text("LED+", j2b[0] + 0.4, j2b[1] - 6.8, 1.0, bold=True)
+    L.text("LED-", j2a[0] - 1.0, j2a[1] - 3.2, 1.2, bold=True)
+    L.text("LED+", j2b[0] + 0.4, j2b[1] - 6.8, 1.2, bold=True)
     L.text("48 V DC", 80.2, 32.4, 1.0, bold=True)
+    # what each connector is, top side: up the outside edge of each connector body
+    L.text("48 V IN", j1b[0] + 5.5, 54.5, 1.3, bold=True, rot=90)
+    L.text("LED OUT", j2a[0] - 4.3, 54.5, 1.3, bold=True, rot=90)
+    # and bottom side, large, below the pins, with each pin's polarity
+    B = pcbnew.B_SilkS
+    L.text("48 V IN", (j1a[0] + j1b[0]) / 2, 55.4, 2.0, layer=B, bold=True)
+    L.text("+", j1a[0], 52.8, 1.6, layer=B, bold=True)
+    L.text("-", j1b[0], 52.8, 1.6, layer=B, bold=True)
+    L.text("LED OUT", (j2a[0] + j2b[0]) / 2, 55.4, 2.0, layer=B, bold=True)
+    L.text("-", j2a[0], 52.8, 1.6, layer=B, bold=True)
+    L.text("+", j2b[0], 52.8, 1.6, layer=B, bold=True)
     L.text("XTM driver A  rev 1", 32.0, 1.6, 1.0)
 
 
@@ -382,4 +399,4 @@ SPEC = dict(module=__name__, build=build, prerouted=[prerouted], finish=finish, 
             stitch_grid=[dict(net="GND", pitch=3.0, hv_nets=HV_NETS, exclude=[Rect(20.0, 42.0, 42.0, 60.0)])],
             via_exclude={"GND": [Rect(20.0, 42.0, 42.0, 60.0)]},
             dru="board_a.kicad_dru",
-            render_layers=[["F.Cu", "F.SilkS", "Edge.Cuts"], ["B.Cu", "Edge.Cuts"], ["In2.Cu", "Edge.Cuts"]])
+            render_layers=[["F.Cu", "F.SilkS", "Edge.Cuts"], ["B.Cu", "B.SilkS", "Edge.Cuts"], ["In2.Cu", "Edge.Cuts"]])

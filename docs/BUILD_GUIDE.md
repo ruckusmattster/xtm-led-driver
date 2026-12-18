@@ -667,6 +667,13 @@ about 1.0 V. After
 10 minutes at full, the FET sensor stays under 90 °C with no derating flag, and the supply draws
 about 1 A.
 
+**Heat in the fixture.** Repeat that last check with Board A mounted in the closed fixture: an
+hour at `b 1`, reading `st` every 10 minutes. The first temperature (`t=`) is the NTC on Q1's
+copper; derating starts at 95 °C and the light turns off at 110 °C. If it passes 90 °C, the
+fixture needs cooling before it's used at full output for long: vents or a small fan, or a heatsink
+on Q1. Q1's copper is at the LED cathode, so a heatsink there must be insulated (an insulating
+thermal pad). Lowering the full-current headroom (`set 7 0.8`) also takes about 0.3 W out of Q1.
+
 ### Step 7: Board B
 
 1. With the ESP32-S3-Zero **out of Board B**, plug it into your computer with a USB-C cable and

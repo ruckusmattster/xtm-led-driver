@@ -33,18 +33,18 @@ The design is complete and checked. Nothing has been fabricated.
   [Appendix C](docs/BUILD_GUIDE.md#appendix-c-pre-order-checklist): footprints against
   datasheets, 1:1 prints with the tall parts laid on them, and mechanics.
 - **Hardware points from the December 2026 review**, to decide before ordering:
-  - **J1 and J2 are the same connector with opposite pin 1.** A swapped plug probably survives
-    (the sink FETs see 48 V of their 60 V), but a different connector or pitch for the LED output
-    would make it impossible.
-  - **Buck feedback resistors R12–R15 have no tolerance given.** At 1%, plus the regulator's
-    feedback tolerance, the 38 V ceiling could land near 36.7 V, below the 37 V a worst-case module
-    needs at full current. 0.1% parts close most of that.
-  - **C60 has no dielectric given.** C0G holds its 22 nF at 30 V; X7R can lose a third. Firmware
-    1.2 copes with 15–33 nF, but C0G keeps it predictable.
-  - **Q1 runs hot in a 45 °C enclosure.** At full output its tab copper reaches about 105 °C, inside
-    NTC1's 95 °C derating band, so the fixture would derate at rated load. Decide the real enclosure
-    temperature; options are less full-current headroom (setting 7), more copper or airflow, or
-    higher NTC1 thresholds.
+  - **J1 and J2:** decided to keep one plug type with very obvious silkscreen. The layout script now
+    labels them `48 V IN` and `LED OUT` in large letters on both sides, with pin polarity on the
+    back. Their pin 1s stay opposite, so a swapped plug should do no harm. **Run the layout again**
+    (`layout/run_layout.bat`) to bring the Gerbers and previews up to date, and check the new
+    labels in the previews and DRC.
+  - **R12–R15** are now 0.1% thin film (Yageo RT0603 series). The 7.32k and 8.25k have no LCSC
+    listing, so JLC can't place them: hand-solder them or order them for JLC's global sourcing.
+    Check stock before ordering; the 7.32k's stock wasn't confirmed.
+  - **C60** is now C0G (KEMET C1206C223J1GECAUTO, about £0.40 each). Not stocked at LCSC either.
+  - **Q1's temperature in the closed fixture** is unmeasured. At full output in 45 °C air it would
+    reach the 95 °C derating point. Measure it at bring-up (build guide step 6, *Heat in the
+    fixture*) and add vents, a fan or an insulated heatsink if it runs over 90 °C.
   - **Check D1's clamping voltage against the buck regulators' input rating** in their
     datasheets.
 
@@ -59,12 +59,13 @@ The design is complete and checked. Nothing has been fabricated.
 
 ## Next steps
 
-1. Open both boards in KiCad 9 with the `.kicad_dru` rules loaded, and re-run DRC.
+1. Run the layout again (`layout/run_layout.bat`) for the new connector labels and part values,
+   then open both boards in KiCad 9 with the `.kicad_dru` rules loaded and re-run DRC.
 2. Work through the pre-order checklist.
 3. Order the PCBs. If JLC assembles them, check the rotations in its preview.
 4. Order the parts from `hardware/*/board_*-bom-*.csv`.
-5. Assemble and bring up Board A (build guide steps 1–6), then Board B. Then calibrate and run the
-   flicker tests.
+5. Assemble and bring up Board A (build guide steps 1–6, including the heat check in the closed
+   fixture), then Board B. Then calibrate and run the flicker tests.
 
 ## Working rules for this project
 

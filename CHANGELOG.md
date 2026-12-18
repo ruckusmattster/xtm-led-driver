@@ -3,6 +3,17 @@
 Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 2**. Nothing
 has been fabricated yet.
 
+## Board A parts and labels after the review (18 December 2026)
+
+- **R12–R15** (buck feedback) are 0.1% thin film. With 1% parts the 38 V ceiling could land as low
+  as 36.7 V; now only the regulator's own feedback tolerance remains.
+- **C60** is C0G, which keeps its 22 nF at 30 V.
+- **J1 and J2** keep one plug type, with large `48 V IN` / `LED OUT` labels on both sides of the
+  board and pin polarity on the back. Their opposite pin 1s stay, so a swapped plug should do no harm.
+  The layout script carries the labels; the committed Gerbers and previews catch up when the
+  layout is run again.
+- Bring-up step 6 adds a heat check in the closed fixture.
+
 ## Board A firmware 1.2: external review (18 December 2026)
 
 Fixes from an independent review of firmware 1.1. No change to either board, the netlists, the

@@ -14,7 +14,7 @@ C40,1,17,220nF,220 nF 25 V X7R 0603,Samsung,CL10B224KA8NNNC,,,C21120,C_0603_1608
 C44 C45 C46 C47,4,38,10nF C0G,10 nF 50 V C0G/NP0 0805,,,,,,C_0805_2012Metric,stencil,describe,
 C52 C53 C54 C55,4,38,2.2nF C0G,2.2 nF 50 V C0G/NP0 0603,,,,,,C_0603_1608Metric,stencil,describe,
 C56 C57 C58 C59 C61,5,45,1nF C0G,1 nF 50 V C0G/NP0 0603,,,,,,C_0603_1608Metric,stencil,describe,"C0G, not X7R"
-C60,1,17,22nF 100V,22 nF 100 V X7R 1206 (C_a across the LED),,,,,,C_1206_3216Metric,stencil,describe,
+C60,1,17,22nF 100V C0G,22 nF 100 V C0G 1206 (C_a across the LED; C0G keeps its value at 30 V),KEMET,C1206C223J1GECAUTO,,,,C_1206_3216Metric,stencil,"DigiKey UK showed 5,307 in stock (18 Dec 2026)","No LCSC stock found, so JLC can't place it. Any 22 nF 100 V C0G 1206 fits"
 D1,1,8,SMBJ58A,"600 W TVS, 58 V standoff, unidirectional",Littelfuse,SMBJ58A,,,C157526,D_SMB,stencil,verified LCSC (Phase 2),
 D2,1,8,SMBJ43A,"600 W TVS, 43 V standoff, unidirectional",Littelfuse,SMBJ43A,,,C315993,D_SMB,stencil,verified LCSC (Phase 2),
 D3,1,8,BAV199,"Low-leakage series diode pair, SOT-23",Nexperia,"BAV199,215",,,C40919,SOT-23,stencil,"verified LCSC C40919 = BAV199,215",
@@ -40,9 +40,9 @@ R4 R44 R53 R120 R126 R127 R128 R129,8,72,10k,Resistor 10k 1% 0603 thick film,UNI
 R5,1,17,52.3k,Resistor 52.3k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
 R7,1,17,22.1k,Resistor 22.1k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
 R11,1,17,64.9k,Resistor 64.9k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
-R12,1,17,200k,Resistor 200k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
-R13,1,17,7.32k,Resistor 7.32k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
-R14 R15,2,24,8.25k,Resistor 8.25k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
+R12,1,17,200k 0.1%,200 k 0.1% 25 ppm/C thin film 0603,YAGEO,RT0603BRD07200KL,,,C728585,R_0603_1608Metric,stencil,LCSC C728585 page lists it (18 Dec 2026),
+R13,1,17,7.32k 0.1%,7.32 k 0.1% 25 ppm/C thin film 0603,YAGEO,RT0603BRD077K32L,,,,R_0603_1608Metric,stencil,DigiKey lists the part (18 Dec 2026); stock not confirmed,"No LCSC listing found, so JLC can't place it. Check stock before ordering"
+R14 R15,2,24,8.25k 0.1%,8.25 k 0.1% 25 ppm/C thin film 0603,YAGEO,RT0603BRD078K25L,,,,R_0603_1608Metric,stencil,"RS, DigiKey and Octopart list it, in production (18 Dec 2026)","No LCSC listing found, so JLC can't place it. Check stock before ordering"
 R17 R110,2,24,1M,Resistor 1M 1% 0603 thick film,UNI-ROYAL,0603WAF1004T5E,,,C22935,R_0603_1608Metric,stencil,verified LCSC C22935,
 R18,1,17,82k,Resistor 82k 1% 0603 thick film,UNI-ROYAL,,,,,R_0603_1608Metric,stencil,describe,
 R40 R41 R42 R43,4,38,22R,Resistor 22R 1% 0603 thick film,UNI-ROYAL,0603WAF220JT5E,,,C23345,R_0603_1608Metric,stencil,verified LCSC C23345,
