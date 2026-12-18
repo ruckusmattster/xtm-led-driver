@@ -65,6 +65,9 @@ void XtmDriver::setup() {
     this->boot0_pin_->digital_write(false);  // Board A boots its own firmware
   }
   if (this->nrst_pin_ != nullptr) {
+    // Latch "released" before the pin becomes an output: set up first, the open-drain pin would
+    // pull Board A's NRST low for a few microseconds, which can restart Board A.
+    this->nrst_pin_->digital_write(true);
     this->nrst_pin_->setup();
     this->nrst_pin_->digital_write(true);  // open drain: released
   }

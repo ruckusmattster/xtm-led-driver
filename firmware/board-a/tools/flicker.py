@@ -3,16 +3,18 @@
 
     python3 flicker.py capture.csv --dark 0.0012          # a steady level, DC-coupled
     python3 flicker.py ripple.csv --mean 2.013             # AC-coupled, DC level read separately
-    python3 flicker.py fade.csv --fade                     # a fade: steps and dips instead
+    python3 flicker.py fade.csv --fade --limit 0.3         # a fade: steps and dips instead
 
 Steady level (the brief's limit: nothing over ~1% between 100 Hz and 20 kHz; anything
 intentional at 25 kHz or above):
   - percent flicker, (max - min) / (max + min), after a 20 kHz low-pass;
   - the largest spectral line from 100 Hz to 20 kHz, as % of the mean;
   - the largest line at 25 kHz and above (the 400 kHz buck ripple lands here).
-Fade: the mean is moving, so the script compares a 1 ms average with a 50 ms trend (taken in
-log space, where the fade is a straight line) and reports the largest departure, the same
-measure the handover simulation used (design/sim).
+Fade: the mean is moving, so the script compares a 1 ms average with the fade's own smooth trend
+in log space, where the fade is a straight line, over the middle of the fade (10-90 % of the way),
+and reports the largest departure, the measure the handover simulation used (design/sim), plus
+any 1 ms step against the fade. --limit sets the pass mark: 0.3 % at the 10 s full-range rate,
+2 % at the 1 s rate.
 
 Capture at least 100 ms at 1 MS/s or faster. `--dark` is the output with the light off (the
 amplifier's offset plus stray light), subtracted first. Needs numpy.
@@ -88,26 +90,50 @@ def steady(v, fs, mean=None):
     return ok
 
 
-def fade(v, fs):
-    # The fade engine moves log(current) linearly in time, so the trend is taken in log space,
-    # where a 50 ms average of a straight line is unbiased. Departures are relative.
+def fade(v, fs, limit):
+    """A fade between two levels, or to dark. The fade engine moves log(current) linearly in time,
+    so in log space the middle of a fade is a straight line. The script finds the fade (where the
+    1 ms average is between 10 % and 90 % of the way, in log, from the starting level to the
+    final one), fits a smooth trend there (a quadratic in log space: exact for a straight line, and
+    tolerant of the curve's gentle bends), and reports the largest departure of the 1 ms average
+    from it. Judging only the middle keeps the fade's start and end corners, which any average
+    rounds off, out of the figure. It also counts 1 ms steps that move against the fade by more
+    than a tenth of the limit."""
     floor = 1e-6 * float(np.max(v))
-    lv = np.log(np.maximum(v, floor))
     fast = np.log(np.maximum(boxcar(v, 1e-3 * fs), floor))
-    slow = boxcar(lv, 50e-3 * fs)
-    trim = int(0.05 * fs)
-    fast, slow, raw = fast[trim:-trim], slow[trim:-trim], v[trim:-trim]
-    lit = raw > 0.02 * raw.max()  # ignore the dark end, where the ratio means little
-    dev = np.where(lit, np.expm1(fast - slow), 0.0)
+    edge = int(0.002 * fs)
+    fast = fast[edge:-edge]
+    lit = v[edge:-edge] > 0.02 * float(np.max(v))  # the dark end of a fade to black means little in ratio
+    n = len(fast)
+    a0 = float(np.median(fast[: max(1, n // 10)]))
+    a1 = float(np.median(fast[-max(1, n // 10):]))
+    if abs(a1 - a0) < 0.01:
+        sys.exit("no fade found: the capture starts and ends at the same level")
+    frac = (fast - a0) / (a1 - a0)
+    inside = (frac > 0.1) & (frac < 0.9) & lit
+    idx = np.flatnonzero(inside)
+    if len(idx) < int(0.003 * fs):
+        sys.exit("the fade is too short in this capture to judge (under 3 ms between 10 % and 90 %)")
+    i0, i1 = int(idx[0]), int(idx[-1]) + 1
+    t = np.arange(i0, i1) / fs
+    seg = fast[i0:i1]
+    coef = np.polyfit(t - t.mean(), seg, 2)
+    trend = np.polyval(coef, t - t.mean())
+    dev = np.expm1(seg - trend)
     k = int(np.argmax(np.abs(dev)))
-    print(f"largest departure of the 1 ms average from the 50 ms trend: {dev[k] * 100:+.3f} % "
-          f"at {(k + trim) / fs * 1e3:.1f} ms")
-    steps = np.diff(slow[lit]) if lit.sum() > 1 else np.array([0.0])
-    rising = np.mean(steps) >= 0
-    reversals = int(np.sum(steps < 0)) if rising else int(np.sum(steps > 0))
-    print(f"direction: {'rising' if rising else 'falling'}; samples where the 50 ms trend "
-          f"moves the other way: {reversals}")
-    return True
+    worst = float(abs(dev[k])) * 100
+    print(f"fade {'up' if a1 > a0 else 'down'}, judged over {(i1 - i0) / fs * 1e3:.1f} ms "
+          f"(10-90 % of the way, in log)")
+    print(f"largest departure of the 1 ms average from the trend: {dev[k] * 100:+.3f} % "
+          f"at {(i0 + k + edge) / fs * 1e3:.1f} ms")
+    step = max(1, int(1e-3 * fs))
+    ms = fast[i0:i1:step]
+    d = np.diff(ms) * (1 if a1 > a0 else -1)
+    reversals = int(np.sum(d < -np.log1p(limit / 1000)))
+    print(f"1 ms steps against the fade (by more than {limit / 10:.3g} %): {reversals}")
+    ok = worst <= limit and reversals == 0
+    print("PASS" if ok else f"FAIL: limit {limit:g} %, no reversals")
+    return ok
 
 
 def main():
@@ -117,13 +143,15 @@ def main():
     ap.add_argument("--invert", action="store_true", help="amplifier output goes negative with light")
     ap.add_argument("--fade", action="store_true", help="the capture is a fade, not a steady level")
     ap.add_argument("--mean", type=float, help="AC-coupled capture: the DC level, measured separately, volts")
+    ap.add_argument("--limit", type=float, default=0.3,
+                    help="fade: the largest departure allowed, percent (0.3 at the 10 s rate, 2 at the 1 s rate)")
     args = ap.parse_args()
     v, fs = load(args.csv)
     v = (-v if args.invert else v) - args.dark
     print(f"{len(v)} samples at {fs / 1e3:.0f} kS/s ({len(v) / fs * 1e3:.0f} ms)")
     if args.mean is not None:
         args.mean -= args.dark
-    ok = fade(v, fs) if args.fade else steady(v, fs, args.mean)
+    ok = fade(v, fs, args.limit) if args.fade else steady(v, fs, args.mean)
     sys.exit(0 if ok else 1)
 
 

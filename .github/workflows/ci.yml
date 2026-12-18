@@ -17,6 +17,9 @@ jobs:
       - run: pip install numpy
       - name: Regenerate hardware files and run the connectivity check
         run: python3 design/build.py
+      - name: The committed hardware files match the design scripts
+        # the generated netlists carry their build date; everything else must be identical
+        run: git diff --exit-code -I '\(date "' -- hardware
       - name: Design calculations and crossover simulation (asserts its limits)
         run: python3 design/calc.py
 
@@ -58,6 +61,12 @@ jobs:
       - run: pip install esphome==2026.9.0
       - name: Unit tests
         run: make -C tests
+      - name: End-to-end test on ESPHome's Linux build
+        working-directory: firmware/board-b/tests/host
+        run: |
+          esphome compile --only-generate xtm-host.yaml
+          python3 build_host.py
+          python3 run_host_test.py
       - name: Throwaway secrets for the build (never the real ones)
         run: |
           python3 - <<'PY'

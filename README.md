@@ -150,11 +150,11 @@ been measured on hardware yet.
 | ✅ Schematics (as code) with connectivity check | Done; 0 ERC errors on both boards |
 | ✅ Part numbers | Every numbered part checked against a distributor or manufacturer page (29 Sep 2026) |
 | ✅ PCB layout | Done by script; both boards 0 DRC errors, 0 unconnected |
-| ✅ Board A firmware | Builds (50–58 KB of 126 KB, depending on the toolchain); 97,146 host-test checks pass |
+| ✅ Board A firmware 1.1 | Builds (about 61 KB of 126 KB); host tests pass: 97,194 checks on the core, 85 on the link code, 108 on the controller against a simulated board |
 | ✅ Board B firmware | ESPHome config validates; 89 unit checks and a 43-check end-to-end test on ESPHome's Linux build pass |
 | ⏳ ESP32-S3 build | Not yet run; the CI workflow in `.github/workflows/` runs it on every push |
 | ⏳ Fabrication, assembly, bring-up, flicker measurements | Not started |
-| ⚠️ Known firmware issue | Board A detects an open LED only near full output, and learns a bad correction while the LED is disconnected; see [known issues](docs/FIRMWARE.md#known-issues) |
+| ⚠️ Not yet on hardware | Board A's start-up probe and learned V_f table are tested only against a simulated board; see [known limitations](docs/FIRMWARE.md#known-limitations) |
 
 If you build one before I do, I'd love to hear how it went.
 

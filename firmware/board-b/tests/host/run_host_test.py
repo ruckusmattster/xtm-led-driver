@@ -287,9 +287,12 @@ async def main():
         with a.lock:
             a.level_link = level_of(0.33)
             a._fade(a.level_link, 0.0)
-        a.t0 -= 3600  # Board A has been up an hour
+        # Board A has been up longer than Board B: in the host build Board B's clock is the PC's
+        # uptime, so set an absolute start rather than an offset from it
+        a.t0 = -3600.0
         t = time.monotonic()
         dev.lines.clear()
+        a.flush()
         dev.start()
         await api.connect()
         await asyncio.sleep(2.0)
@@ -308,6 +311,7 @@ async def main():
         check("crash: Board A fell back", a.fallback and a.level_target == level_of(0.3),
               f"fallback={a.fallback} target={a.level_target}")
         t = time.monotonic()
+        a.flush()
         dev.start()
         await api.connect()
         ok = await wait_for(lambda: levels(a, t) == [(level_of(0.33), 1000)], 4)
@@ -322,6 +326,7 @@ async def main():
         dev.stop(signal.SIGTERM)
         a.reset(uptime_s=0.0)
         t = time.monotonic()
+        a.flush()
         dev.start()
         await api.connect()
         ok = await wait_for(lambda: levels(a, t)[:1] == [(level_of(0.45), 1000)], 4)

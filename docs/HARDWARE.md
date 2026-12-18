@@ -149,9 +149,9 @@ only while the expected cathode voltage is above 2.6 V (V_out leading a turn-on)
 after; a V_f reading under 15 V catches a short on the next ADC pass. A V_out stuck at its
 ceiling, which would put 16 W in the FET, trips it too.
 
-**Open LED.** V_out reaches its ceiling while the cathode stays near 0 V: firmware drops to the
-floor and reports it. With the default LED model that only happens near full output; see the
-[firmware's known issues](FIRMWARE.md#known-issues).
+**Open LED.** The cathode stays near 0 V although V_out is at its ceiling or the learned
+correction is near its limit: firmware drops to the floor and reports it, at any level above
+about 50 µA; see the [firmware reference](FIRMWARE.md#protection).
 
 **Off:** every sink in its dead zone and V_out at its 3.5 V floor, where the array can't conduct.
 

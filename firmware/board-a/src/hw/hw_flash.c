@@ -46,6 +46,7 @@ int hw_flash_store(const void *src, size_t n)
     FLASH->CR |= FLASH_CR_STRT;
     err |= wait_ready();
     FLASH->CR &= ~FLASH_CR_PER;
+    hw_iwdg_kick();                     /* the erase alone can take 40 ms of the watchdog's 50 */
     /* program 64-bit double words */
     const uint8_t *s = (const uint8_t *)src;
     FLASH->CR |= FLASH_CR_PG;

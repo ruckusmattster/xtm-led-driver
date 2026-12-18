@@ -6,6 +6,7 @@ HOLD, identify sequences, parameters and restarts. It logs every command it rece
 """
 import os
 import struct
+import termios
 import threading
 import time
 import tty
@@ -271,6 +272,11 @@ class BoardA:
             self.lost = False
             self.fallback = True
             self._fade(b_to_level(self.params[0]), 0.5)
+
+    def flush(self):
+        """Drop the status frames that piled up in the pseudo-terminal while Board B was down; a real
+        UART doesn't keep them, and a stale one read at start-up makes the test flaky."""
+        termios.tcflush(self.slave, termios.TCIFLUSH)
 
     def close(self):
         self.running = False

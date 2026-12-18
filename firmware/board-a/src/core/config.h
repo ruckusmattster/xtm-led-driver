@@ -6,7 +6,7 @@
 #define CONFIG_H
 
 #define FW_VERSION_MAJOR 1
-#define FW_VERSION_MINOR 0
+#define FW_VERSION_MINOR 1
 #define FW_VERSION ((FW_VERSION_MAJOR << 8) | FW_VERSION_MINOR)
 
 /* ---------------------------------------------------------------- LED */
@@ -71,6 +71,7 @@
 #define CATH_TRIP_MARGIN_V  1.2f       /* comparator threshold above the headroom target */
 #define CATH_TRIP_MAX_V     3.0f
 #define OPEN_VCATH_V        0.15f
+#define CATH_C_F            23e-9f     /* C60 (22 nF across J2) plus up to 1 nF of LED and leads */
 #define NTC_B               3380.0f
 #define NTC_R25             10000.0f
 #define NTC_RPULL           10000.0f

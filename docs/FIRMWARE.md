@@ -10,8 +10,8 @@ firmware folder has its own README with the details
 
 ## Board A: STM32G431, C on ST's LL drivers
 
-50–58 KB of the 126 KB of flash depending on the toolchain, built with CMake and arm-none-eabi-gcc
-12 or later.
+Version 1.1. About 61 KB of the 126 KB of flash (61.2 KB with GCC 13.2), built with CMake and
+arm-none-eabi-gcc 12 or later.
 
 ### Structure
 
@@ -25,7 +25,7 @@ firmware folder has its own README with the details
 | `src/core/` | Portable logic, covered by the host tests: brightness curve and light matching, channel calibration and blend, fade engine, LED model, framing, parameter storage |
 | `src/hw/` | Everything that touches a register: ADC, DAC and comparator, the DAC80504, flash, UARTs |
 | `third_party/` | CMSIS, the STM32G4 device files and LL headers, with their licences |
-| `tests/` | Host tests for `src/core` (97,146 checks, AddressSanitizer and UBSan) |
+| `tests/` | Host tests: the core, the link code and the controller on a simulated board; see [tests](#board-a-tests) |
 | `tools/calibrate.py`, `tools/flicker.py` | Calibration over the console; flicker analysis of scope captures |
 
 ### States
@@ -35,17 +35,41 @@ stateDiagram-v2
   [*] --> BOOT
   BOOT --> OFF
   OFF --> STARTING: level > 0
-  STARTING --> ON: V_out up, probe ≤ 1 mA OK
+  STARTING --> ON: the probe pulls the cathode down
   ON --> TAIL: fading below the tail's end point
   TAIL --> OFF: dark
   ON --> OFF: off
   STARTING --> FAULT
   ON --> FAULT
   TAIL --> FAULT
-  FAULT --> OFF: retry or clear
+  FAULT --> OFF: clear (stays off)
+  FAULT --> STARTING: retry (back to the level)
   OFF --> RAW: calibration command
   RAW --> OFF: exit
 ```
+
+### Turning on
+
+1. V_out rises to what the LED model says a small probe current (the target current, at most
+   1 mA) needs, with every sink still in its dead zone.
+2. The probe current flows. C60 was charged as V_out rose, so the probe has to pull the cathode
+   down through it. Once the cathode reading is within 1 V of its headroom target and has stopped
+   moving, the light goes on: in under 10 ms above `b 0.3`, about 80 ms from the very bottom,
+   where the probe is only 5 µA.
+3. **The LED needs more than the table says** (a module above the datasheet's typical): the probe
+   pulls the cathode to the floor. V_out steps up 0.25 V at a time, waiting each time for the
+   cathode to settle, until it comes off the floor. A module 6 V above typical is found in about
+   25 ms.
+4. **The LED needs less than the table says** (a board moved to another module, say): the cathode
+   stays high. After twice the time the probe needs to pull C60 down (20 ms to 2 s), V_out steps
+   down 0.5 V every millisecond until the cathode comes down. A shorted LED never pulls the cathode
+   down: once V_out is below any real forward voltage (15 V plus headroom), it is a short.
+5. Whatever the probe found, less what the cathode is still off its target, moves the table at
+   the probe's current, and the rest of the table in use moves at least as far (most of a module's
+   difference from the model is the same at every current). Then the light goes on. An LED that
+   doesn't conduct even 9 V up is left to the open-LED check.
+
+From there the fade (or snap) runs, with V_out leading the current.
 
 ### The 4 kHz control tick (TIM6)
 
@@ -67,28 +91,66 @@ voltage-mode tail that takes the light smoothly to dark.
 
 | Condition | Detection | Response |
 | --- | --- | --- |
-| Shorted LED | COMP1 on the cathode tap (3.0 V, masked while a turn-on is leading); V_out − V_cathode under 15 V | All four gate clamps from the comparator's interrupt in about 1 µs |
-| Open LED | V_out at its ceiling with the cathode near 0 V for 200 ms (in practice only near full output: see [known issues](#known-issues)) | V_out to the floor |
+| Shorted LED | At turn-on: the probe can't pull the cathode down ([above](#turning-on)). While lit: COMP1 on the cathode tap (3.0 V; masked while V_out leads a change, or while a learned rise is unconfirmed); V_out − V_cathode under 15 V for 20 ms | All four gate clamps from the comparator's interrupt in about 1 µs |
+| Open LED | The cathode under 0.15 V for 200 ms with more than 50 µA asked for, and either V_out at its 38 V ceiling or the learned correction at that current 9 V or more: at any level, in the simulation 0.6–1.5 s after turning on | V_out to the floor; unconfirmed learning thrown away |
 | Undervoltage | 48 V under 40 V for 20 ms | Off until it recovers |
 | Buck | Power-good lost | Fault |
 | Over-temperature | Four NTCs: derate from 95 / 90 / 90 / 75 °C, trip 15 °C higher | Derate, then off until cool |
 | DAC | Register read-back every few ms (the reference alarm included) | Fault |
 | Firmware | 50 ms independent watchdog; the buck held off in reset | Restart into a safe state |
 
-**Fault policy:** short and open retry three times, 5 s apart, then latch until cleared (console
-`clear` or Home Assistant's Clear fault button). Undervoltage and over-temperature clear by
-themselves.
+**Fault policy.** Short, open, buck and DAC faults retry three times, then latch until cleared:
+short and open 5 s apart, the buck and the DAC after 1 s (a DAC that still doesn't answer is asked
+again each second). A minute without a fault gives the three retries back. Undervoltage and
+over-temperature clear by themselves as often as they happen and don't count.
+
+- **A retry** brings the light back to the level it was on, or going to, when the fault struck:
+  with a 1 s fade, or after a short a slow fade from black (0.15 of the curve per second) so the
+  learned table follows the LED on the way up. A light that was off or fading out stays off. A
+  level sent during the fault replaces the retry level; link loss during a fault caps it at the
+  link-loss level.
+- **Clear** (console `clear`, or Home Assistant's Clear fault button) ends the fault and leaves the
+  light off; it also gives the retries back.
+- Commands from the main loop reach the 4 kHz tick through a queue of eight, so a clear and a level
+  sent in the same millisecond both happen, in order.
 
 ### Background work
 
-16× oversampled ADCs on DMA; headroom learning every 10 ms into a 12-bin forward-voltage table;
-the link; the console; the status LED (D4); a deferred flash write.
+16× oversampled ADCs on DMA; headroom learning every 10 ms (below); the link; the console; the
+status LED (D4); a deferred flash write.
+
+### The learned forward-voltage table
+
+V_out's target is the LED model (the datasheet's typical forward voltage and slope) plus a
+correction learned per current, in 12 bins from 1 µA to 1.5 A, so V_out sits just the headroom
+above this LED. Every 10 ms, with the light on, the cathode reading moves the correction at the
+present current:
+
+| Cathode | Reading | Change |
+| --- | --- | --- |
+| 3.0 V or more (tap clamped) | Far too much headroom | −0.2 V |
+| Under 0.08 V, or the sink's op-amp at its rail | Starving | +0.2 V, **pending** |
+| In between | Near the target | −10% of the error (half that on fades faster than 0.05 of the curve per second) |
+
+Fades faster than the 1 s full-range rate only learn when the cathode is clearly high (1 V or
+more above target).
+
+There are two copies of the table. **In use** is what V_out follows. **Confirmed** is what is
+saved to flash and what the controller falls back to. Lowering a correction is always safe and goes
+into both (except the probe's spread to other currents, which waits to be confirmed like a rise).
+Raising one only goes into the table in use: it is confirmed when the cathode settles
+within 0.3 V of its target at that current, which only a real LED can make happen. A disconnected
+LED starves for ever, so what it raises is never confirmed. Everything unconfirmed is thrown away
+on every fault and every turn-off, and at once if the cathode jumps 1 V above target right after
+starving (a lead that let go and came back). The correction is limited to ±10 V.
+
+`vf` on the console prints both copies; `vfreset` (light off) clears them and saves.
 
 ### Storage
 
 The last 2 KB flash page: magic `XTM1`, format version 1, CRC-32. It holds per-channel
 calibration points, the dark current, the curve's end points, the link-loss level, the light
-calibration and fleet reference, headroom settings and the learned forward-voltage table. A write
+calibration and fleet reference, headroom settings and the confirmed forward-voltage table. A write
 waits until the light is off or under 10 mA and not fading, because erasing flash stalls the CPU
 for about 20 ms. A bad CRC at boot loads defaults and clears the Calibrated flag.
 
@@ -109,6 +171,19 @@ Settable from Home Assistant or the console (`set id value`, `get id`, `params`)
 | 12 | This fixture's lux at full scale (read-only) | — |
 
 The console commands are listed in the [build guide](BUILD_GUIDE.md#appendix-b-board-a-console).
+
+### Board A tests
+
+`make -C tests` runs three programs, all under AddressSanitizer and UBSan:
+
+| Test | Checks | What |
+| --- | --- | --- |
+| `test_core` | 97,191 | The brightness curve and light matching, channel calibration and blend, the fade engine (every tick of a full-range fade), the LED model and its learning rules, framing, parameter storage |
+| `test_link` | 85 | Link-loss detection, HOLD and the status flags at five uptimes, including either side of the 24.9 days where a signed millisecond difference wraps, and 26 days on from each |
+| `test_control` | 103 | The controller on a simulated board (`sim_board.h`): V_out with its time constant, the LED's exponential current against C60, the sinks and body diodes, the cathode tap's RC and clamp, COMP1's interrupt. Starts at every level, open and intermittent LEDs, shorts at start and while lit, a learned table from another module, modules 2 V below to 6 V above typical, fast fades, the fault policy and the command queue |
+
+`tests/test_control name...` runs some of its groups (`starts`, `open`, `intermittent`, `short`,
+`bad_table`, `fault_levels`, `retries`, `shapes`, `fast_fades`, `misc`).
 
 ## The link between the boards
 
@@ -201,23 +276,16 @@ full-scale current, fleet reference light, link timeout); a Sync lead switch.
 | `tests/host/run_host_test.py` | 43, end to end: ESPHome's Linux build of the component against a simulated Board A on a pseudo-terminal, driven through the native API as Home Assistant does (transitions, knob, settings, a lost frame, a Board A reset, link silence, planned and unplanned restarts, power-up restore) |
 | `tests/host/check_sync_glue.py` | Compiles the ESP-NOW glue against ESPHome's real headers |
 
-## Known issues
+## Known limitations
 
-Found while checking the documentation against the code; not yet fixed, and nothing here has run
-on hardware yet.
+Nothing here has run on hardware yet: the figures come from the simulated board.
 
-- **An open LED is only detected near full output.** The open-LED check needs V_out at its 38 V
-  ceiling, but V_out follows the learned LED model, whose correction is limited to +8 V. At low
-  levels the target never reaches the ceiling (about 31 V at `b 0.3`), so an open output just sits
-  there with no fault; above roughly 0.9 A it's caught as designed. That's why bring-up step 4
-  uses `b 1`.
-- **Corrections learned with the LED disconnected persist.** While the output is open the
-  headroom learner keeps raising the forward-voltage correction for that current, up to +8 V. It
-  stays in RAM (and would be written to flash by the next `save` or settings change), and the
-  next start at that current then sees the cathode far too high and reports a short. A `reboot`
-  clears it as long as nothing was saved.
-- **Possible fix:** treat "correction at its +8 V limit and the cathode still starving" as an open
-  LED at any level, and clear the learned corrections when an open-LED fault is raised.
+- **An open LED below about 50 µA (`b` 0.18 at the default 1.4 A full scale) isn't reported.** Nothing flows and nothing is
+  harmed; the light is just dark, and reconnecting it is normal. Above that it's reported within
+  about 1.5 s at any level.
+- **The learned table is only as good as the simulation's LED.** It models the module's forward
+  voltage as the datasheet's curve shifted and tilted; a real module's shape at the bottom of the
+  range, and C60's real value, are the first things to check at bring-up (`vf` after a few fades).
 
 ## Not written yet
 

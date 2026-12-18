@@ -8,13 +8,21 @@
 static inline void cs_low(void) { DAC_CS_PORT->BRR = DAC_CS_PIN; }
 static inline void cs_high(void) { DAC_CS_PORT->BSRR = DAC_CS_PIN; }
 
+/* One byte takes about 1 us at 10.6 MHz. A SPI that never clocks (a mode fault, a wrong setting)
+ * must not hang the main loop or the tick: each wait gives up after a bound and marks the SPI dead,
+ * which dac8_init() reports and the read-back check turns into a DAC fault. */
+#define XFER_SPINS 2000u
+static volatile int spi_dead;
+
 static uint8_t xfer(uint8_t b)
 {
-    while (!LL_SPI_IsActiveFlag_TXE(SPI1)) {
-    }
+    uint32_t n = 0;
+    while (!LL_SPI_IsActiveFlag_TXE(SPI1))
+        if (++n > XFER_SPINS) { spi_dead = 1; return 0xFFu; }
     LL_SPI_TransmitData8(SPI1, b);
-    while (!LL_SPI_IsActiveFlag_RXNE(SPI1)) {
-    }
+    n = 0;
+    while (!LL_SPI_IsActiveFlag_RXNE(SPI1))
+        if (++n > XFER_SPINS) { spi_dead = 1; return 0xFFu; }
     return LL_SPI_ReceiveData8(SPI1);
 }
 
@@ -25,8 +33,9 @@ static uint32_t frame(uint32_t w)
     uint32_t r = (uint32_t)xfer((uint8_t)(w >> 16)) << 16;
     r |= (uint32_t)xfer((uint8_t)(w >> 8)) << 8;
     r |= xfer((uint8_t)w);
-    while (LL_SPI_IsActiveFlag_BSY(SPI1)) {
-    }
+    uint32_t n = 0;
+    while (LL_SPI_IsActiveFlag_BSY(SPI1))
+        if (++n > XFER_SPINS) { spi_dead = 1; break; }
     cs_high();
     for (volatile int i = 0; i < 8; i++) {   /* CS high time between frames */
     }
@@ -51,8 +60,17 @@ void dac8_load(void)
 
 int dac8_init(void)
 {
+    /* called again by the fault policy after a DAC fault: keep the control tick, which writes the
+     * DAC, out until the DAC is set up */
+    int tick_was_on = NVIC_GetEnableIRQ(TIM6_DAC_IRQn) != 0u;
+    NVIC_DisableIRQ(TIM6_DAC_IRQn);
+    spi_dead = 0;
     LL_APB2_GRP1_EnableClock(LL_APB2_GRP1_PERIPH_SPI1);
     LL_SPI_Disable(SPI1);
+    /* software NSS, held high, before master mode: the other order can raise a mode fault, which
+     * drops the SPI out of master mode and leaves it unable to clock */
+    LL_SPI_SetNSSMode(SPI1, LL_SPI_NSS_SOFT);
+    SPI1->CR1 |= SPI_CR1_SSI;
     LL_SPI_SetMode(SPI1, LL_SPI_MODE_MASTER);
     LL_SPI_SetTransferDirection(SPI1, LL_SPI_FULL_DUPLEX);
     LL_SPI_SetClockPolarity(SPI1, LL_SPI_POLARITY_LOW);
@@ -60,7 +78,6 @@ int dac8_init(void)
     LL_SPI_SetBaudRatePrescaler(SPI1, LL_SPI_BAUDRATEPRESCALER_DIV16);
     LL_SPI_SetTransferBitOrder(SPI1, LL_SPI_MSB_FIRST);
     LL_SPI_SetDataWidth(SPI1, LL_SPI_DATAWIDTH_8BIT);
-    LL_SPI_SetNSSMode(SPI1, LL_SPI_NSS_SOFT);
     LL_SPI_SetRxFIFOThreshold(SPI1, LL_SPI_RX_FIFO_TH_QUARTER);
     LL_SPI_Enable(SPI1);
 
@@ -85,5 +102,9 @@ int dac8_init(void)
     uint16_t id = dac8_read(DAC8_REG_DEVICE_ID);
     if (id == 0x0000u || id == 0xFFFFu)
         err |= 8;
+    if (spi_dead)
+        err |= 32;                                             /* the SPI never finished a transfer */
+    if (tick_was_on)
+        NVIC_EnableIRQ(TIM6_DAC_IRQn);
     return err;
 }
