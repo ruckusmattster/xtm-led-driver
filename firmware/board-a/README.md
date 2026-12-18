@@ -28,7 +28,7 @@ cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
 cmake --build build
 ```
 
-That gives `build/board_a.elf`, `.bin` and `.hex`, 50–58 KB of the 126 KB available depending on
+That gives `build/board_a.elf`, `.bin` and `.hex`, about 61 KB of the 126 KB available depending on
 the toolchain. The last
 2 KB page of flash holds the calibration and settings.
 
@@ -37,8 +37,12 @@ If the toolchain isn't on your PATH, add `-DARM_TOOLCHAIN_DIR=/path/to/toolchain
 Host tests (any C compiler; they run under AddressSanitizer):
 
 ```sh
-make -C tests
+make -C tests                   # all three: test_core, test_link, test_control
+tests/test_control open short   # some of the controller's groups
 ```
+
+`test_control` runs the controller against a simulated board (`tests/sim_board.h`): see
+[the firmware reference](../../docs/FIRMWARE.md#board-a-tests).
 
 ## Flash
 
@@ -72,7 +76,8 @@ with `key=value` lines and ends with a line starting `ok` or `err`.
 | `calreset ch`, `calshow`, `dark_a amps` | Calibration housekeeping |
 | `set id value`, `get id`, `params` | Settings (ids in `src/core/link_protocol.h`, `enum link_param`) |
 | `save` | Write calibration and settings to flash. The write waits until the light is off or below 10 mA, because erasing flash stalls the CPU for about 20 ms |
-| `vf`, `clear`, `id [n]`, `defaults`, `reboot` | Learned V_f table, clear a latched fault, blink to identify, factory defaults (not saved), restart |
+| `vf`, `vfreset` | The learned V_f table (in use and confirmed); clear it and save (light off) |
+| `clear`, `id [n]`, `defaults`, `reboot` | Clear a fault (the light stays off), blink to identify, factory defaults (not saved), restart |
 
 ## Calibration
 

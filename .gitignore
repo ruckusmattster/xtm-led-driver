@@ -44,3 +44,5 @@ layout/out/*/*_freerouting*.log
 Thumbs.db
 .vscode/
 .idea/
+firmware/board-a/tests/test_control
+firmware/board-a/tests/test_link

@@ -18,7 +18,7 @@ import sys
 
 ROTATIONS = [                 # (footprint regex, degrees added to KiCad's rotation)
     (r"^SOT-223", 180),
-    (r"^SOT-23", -90),        # also SOT-23-5 and SOT-23-6
+    (r"^SOT-23", 180),        # also SOT-23-5 and SOT-23-6
     (r"^TSSOP-", 270),
     (r"^(.*?_)?[VW]?QFN-(16|20|24|28|40)(-|_|$)", 270),   # the DAC80504's WQFN-16 (TI RTE0016D)
     (r"^CP_Elec_10x10", 180),

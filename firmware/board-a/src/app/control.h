@@ -2,7 +2,7 @@
  * The driver's controller: level commands in, sink DAC codes and V_out out.
  *
  * control_tick() runs at 4 kHz from TIM6 and owns the sinks, the buck DAC and the
- * comparator threshold. The main loop talks to it through a one-slot mailbox
+ * comparator threshold. The main loop talks to it through a small command queue
  * (commands) and a few flags (faults, derating), and runs the slow loops in
  * control_background() at 1 kHz: headroom learning, fault monitors, retries and
  * the blink sequences.
@@ -31,6 +31,7 @@ void control_identify(int blinks);
 void control_link_lost(void);                  /* blink twice, then settle at the fallback level or below */
 void control_clear_fault(void);
 void control_force_fault(uint8_t fault);        /* e.g. the DAC80504 failed its start-up check */
+int control_vf_reset(void);                    /* forget the learned V_f table and save; -1 unless off or in a fault */
 
 /* main loop, every millisecond */
 void control_background(void);

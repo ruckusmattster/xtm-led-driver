@@ -118,7 +118,7 @@ static void cmd(char *s)
     if (!strcmp(c, "help")) {
         con_printf("st | lvl L [ms] | b pos [ms] | off | raw ch code | rawi ch amps | ka ch | dark | exit |\r\n"
                    "cal ch amps | calreset ch | calshow | dark_a amps | set id val | get id | params | save |\r\n"
-                   "defaults | vf | clear | id [n] | reboot\r\nok\r\n");
+                   "defaults | vf | vfreset | clear | id [n] | reboot\r\nok\r\n");
     } else if (!strcmp(c, "st")) {
         status_line();
         con_printf("ok\r\n");
@@ -203,7 +203,15 @@ static void cmd(char *s)
         con_printf("vf0=%.3f nnvt=%.3f rs=%.3f corr=", (double)m->vf0, (double)m->nnvt, (double)m->rs);
         for (int b = 0; b < LED_NBINS; b++)
             con_printf("%s%.3f", b ? "," : "", (double)m->corr[b]);
+        con_printf("\r\nconfirmed=");
+        for (int b = 0; b < LED_NBINS; b++)
+            con_printf("%s%.3f", b ? "," : "", (double)m->good[b]);
         con_printf("\r\nok\r\n");
+    } else if (!strcmp(c, "vfreset")) {
+        if (control_vf_reset())
+            con_printf("err turn the light off first\r\n");
+        else
+            con_printf("ok learned V_f table cleared and saved\r\n");
     } else if (!strcmp(c, "clear")) {
         control_clear_fault();
         con_printf("ok\r\n");

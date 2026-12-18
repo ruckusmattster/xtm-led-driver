@@ -12,6 +12,7 @@ static struct {
     uint32_t last_rx_ms, last_tx_ms, hold_until_ms;
     uint8_t seq;
     int ever_connected, lost, fallback;
+    int holding;                        /* a HOLD is running until hold_until_ms */
     uint16_t level_link;
 } L;
 
@@ -19,6 +20,15 @@ void link_init(void)
 {
     memset(&L, 0, sizeof(L));
     L.last_rx_ms = L.last_tx_ms = hw_millis();
+}
+
+/* hold_until_ms on its own can't tell a hold that ran out long ago from one still running once
+ * 2^31 ms (24.9 days) have gone by: the flag can */
+static int hold_active(uint32_t now)
+{
+    if (L.holding && (int32_t)(L.hold_until_ms - now) <= 0)
+        L.holding = 0;
+    return L.holding;
 }
 
 static void send(uint8_t type, const void *payload, size_t len)
@@ -35,7 +45,7 @@ static void send_status(void)
     control_status(&s);
     if (L.lost)
         s.flags |= LFLAG_LINK_LOST;
-    if ((int32_t)(L.hold_until_ms - hw_millis()) > 0)
+    if (hold_active(hw_millis()))
         s.flags |= LFLAG_HOLD;
     if (L.fallback)
         s.flags |= LFLAG_FALLBACK;
@@ -77,6 +87,7 @@ static void handle(const uint8_t *f, size_t n)
         memcpy(&m, pl, sizeof(m));
         uint32_t s = m.seconds > LINK_HOLD_MAX_S ? LINK_HOLD_MAX_S : m.seconds;
         L.hold_until_ms = hw_millis() + s * 1000u;
+        L.holding = s > 0u;
         ack(seq, RESULT_OK);
         break;
     }
@@ -138,8 +149,8 @@ void link_poll(void)
     }
     uint32_t now = hw_millis();
     uint32_t timeout_ms = (uint32_t)(app_params()->link_timeout_s * 1000.0f);
-    if (L.ever_connected && !L.lost && now - L.last_rx_ms > timeout_ms &&
-        (int32_t)(L.hold_until_ms - now) <= 0) {
+    int held = hold_active(now);
+    if (L.ever_connected && !L.lost && now - L.last_rx_ms > timeout_ms && !held) {
         L.lost = 1;
         L.fallback = 1;
         control_link_lost();

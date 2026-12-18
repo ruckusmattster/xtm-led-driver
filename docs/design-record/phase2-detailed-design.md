@@ -10,9 +10,8 @@
 > the ESP32 footprint are brought up to date, and a location is generalised.
 >
 > **Errata, found later.** Where these differ, follow the [build guide](../BUILD_GUIDE.md):
-> - Bring-up step 4 should use `b 1`, not `b 0.3`: the firmware only flags an open LED once V_out
->   reaches its ceiling, which happens near full output. Follow it with `reboot` to discard the
->   corrections learned with nothing connected ([known issues](../FIRMWARE.md#known-issues)).
+> - Bring-up step 4 has changed with Board A firmware 1.1, which reports an open LED at any level
+>   and keeps nothing learned with the LED disconnected: follow the build guide's step 4.
 > - The console prints faults as numbers (`fault=1` short, `fault=2` open), and the LED voltage is
 >   `vout` minus `vcath`.
 > - In step 5, `b 0 10000` ends at 5 µA, not dark; use `lvl 0 10000`.

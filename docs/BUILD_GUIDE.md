@@ -523,10 +523,10 @@ stop it going in the wrong way.
 cd firmware/board-a
 cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
 cmake --build build
-make -C tests                 # host tests for src/core (97,146 checks, ASan/UBSan)
+make -C tests                 # host tests: core 97,194 checks, link 85, controller 108; ASan/UBSan
 ```
 
-That gives `build/board_a.elf`, `.bin` and `.hex`: 50–58 KB of the 126 KB available, depending on
+That gives `build/board_a.elf`, `.bin` and `.hex`: about 61 KB of the 126 KB available, depending on
 the toolchain (the last 2 KB page holds calibration and settings). If the toolchain isn't on your PATH, add
 `-DARM_TOOLCHAIN_DIR=/path/to/toolchain/bin` to the first `cmake` line.
 
@@ -623,21 +623,17 @@ port at **115200 8N1** (any serial terminal). The status LED D4 blips every 2 s 
 
 ### Step 4: No-load protection
 
-Type `b 1`: full output with nothing connected, so no current can flow. Board A keeps raising
-V_out looking for headroom, reaches its 38 V ceiling, reports an open LED and drops back to its
-floor. It retries three times, 5 s apart, then latches.
+With nothing connected to J2, type `b 0.3`. Board A's start-up probe finds nothing conducting,
+turns the light on anyway and leaves it to the open-LED check: the cathode stays at 0 V while the
+learned correction climbs, and within about 2 s it reports an open LED and drops V_out back to its
+floor. Left alone, it retries three times, 5 s apart, then latches.
 
 **Pass:** within about 3 s, `st` shows `state=fault fault=2` and `vout` back at about 3.5 V.
 
-Then type **`reboot`**. It clears the fault, and it also throws away the forward-voltage
-corrections Board A learned while nothing was connected. They only live in RAM until something is
-saved, but left in place they'd make the next start at that current look like a short.
-
-> [!NOTE]
-> Board A recognises an open LED only once V_out reaches its ceiling, which with the default LED
-> model happens near full output (above roughly 0.9 A). At lower levels an open output just sits
-> at a raised V_out with no fault. Whenever the LED has been disconnected with the light on,
-> `reboot` before connecting it again. See the known issues in [the firmware reference](FIRMWARE.md#known-issues).
+Type `clear` (the light stays off), then repeat with `b 1`: the same, a little faster, with `vout`
+reaching about 38 V on the way. `clear` again, then `vf`: **pass** if both lines, `corr=` (the
+table in use) and `confirmed=` (the one that gets saved), are all zeros. Nothing learned with the
+LED disconnected is kept.
 
 ### Step 5: Dummy load, every channel
 
@@ -654,7 +650,11 @@ four channels.
 - **Fades:** `b 1 10000`, then `lvl 0 10000`. No fault; smooth both ways, ending dark. (`b 0` is
   the bottom of the curve, 5 µA, not off; `lvl 0` and `off` are off.)
 - **Short:** at `b 0.4`, short J2's pins with a wire. **Pass:** `state=fault fault=1` at once and
-  the light off. Remove the wire, `clear`.
+  the light off. Remove the wire within 5 s: the driver retries by itself, fading up slowly from
+  dark to `b 0.4` over about 3 s. (Left in, it retries three times, 5 s apart, then latches: remove
+  the wire and `clear`, and the light stays off until you set a level.)
+- **Short at turn-on:** with the light off, short J2's pins, then `b 1`. **Pass:** `fault=1` within
+  about 50 ms (200 ms from `b 0`), with nothing hot. Remove the wire and `clear`.
 
 ### Step 6: The XTM
 
@@ -789,8 +789,10 @@ Light matching off (fleet reference 0), so each `b` below is the current shown.
 | Snaps | From off, `b 0.5`; then `b 1` | One rise within 5 ms, no overshoot |
 
 For fades, capture DC-coupled in the scope's high-resolution mode (100 kS/s is plenty) and run
-`python3 tools/flicker.py fade.csv --fade`: it compares a 1 ms average with the fade's own trend
-and counts any moment the light moves against the fade.
+`python3 tools/flicker.py fade.csv --fade --limit 0.3` (`--limit 2` for the 1 s rate): over the
+middle of the fade it compares a 1 ms average with the fade's own smooth trend, counts any
+millisecond the light moves against the fade, and prints PASS or FAIL. Capture a little steady
+light before and after the fade: the script finds the fade between them.
 
 ### The phone check
 
@@ -919,9 +921,10 @@ over-the-air updates (reflash over USB-C with the module out).
 | Step 3: SWD won't connect | J4 cable orientation, U1 soldering, NRST held low | Check +3V3 at TP4, reflow U1, check C78 |
 | Step 3: banner lacks `dac80504=ok` | U6 soldering or orientation, SPI | Reflow U6 (pin 1!), check R40–R43 |
 | Step 3: V_out not 3.5 V when idle | Buck feedback network, BUCK_DAC | Check R12–R15 values, TP10 |
-| Step 4: no `fault=2` at `b 1` | Cathode tap reading high, or V_out not reaching its ceiling | Check R110, C61, D3; check TP5 climbs toward 38 V |
+| Step 4: no `fault=2` | Cathode tap reading high, or V_out not reaching its ceiling | Check R110, C61, D3; at `b 1` check TP5 climbs toward 38 V |
 | `fault=2` (open) with the LED connected | LED not connected, or wired backwards | Check J2 wiring: red to pin 2. The XTM is damaged by reverse polarity |
-| `fault=1` (short) straight away | A real short; the cathode tap reading high; or forward-voltage corrections learned while the LED was disconnected | Check J2 and the LED leads, D3 and C61; `reboot` and try again |
+| `fault=1` (short) straight away | A real short, or the cathode tap reading high | Check J2 and the LED leads, D3 and C61 |
+| Light slow to start, or `vf` far from zero, after moving the board to another module | The learned table belongs to the old module | Light off, `vfreset` |
 | Oscillation at a sense point | Wrong compensation or gate resistor | Check C52–C55 (2.2 nF C0G), R60–R63 (1 kΩ), R68–R71 (220 Ω) |
 | Current off by more than a few % before calibration | 0.1% resistors swapped with 1% ones | Compare against `board_a-sheets.md`; calibrate |
 | Bottom of the range drifts or reads high | Flux residue (leakage) | Clean the board again ([section 8](#8-assemble-board-a)) |
@@ -1022,8 +1025,9 @@ ends with a line starting `ok` or `err`.
 | `calreset ch`, `calshow`, `dark_a amps` | Calibration housekeeping |
 | `set id value`, `get id`, `params` | Settings (ids in `firmware/board-a/src/core/link_protocol.h`, `enum link_param`) |
 | `save` | Write calibration and settings to flash (waits until the light is off or under 10 mA) |
-| `vf` | The learned forward-voltage table |
-| `clear` | Clear a latched fault |
+| `vf` | The learned forward-voltage table: `corr=` the table in use, `confirmed=` the one saved to flash (12 values each, 1 µA to 1.5 A) |
+| `vfreset` | Clear the learned table and save (light off first). Use it after moving a board to another LED module |
+| `clear` | Clear a fault. The light stays off until you set a level |
 | `id [n]` | Blink to identify |
 | `defaults` | Factory defaults (not saved) |
 | `reboot` | Restart |

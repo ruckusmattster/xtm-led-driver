@@ -266,6 +266,107 @@ static void test_ledmodel(void)
           "learning is local");
 }
 
+static double tmax(const float *t)
+{
+    double m = -1e9;
+    for (int k = 0; k < LED_NBINS; k++)
+        if ((double)t[k] > m)
+            m = (double)t[k];
+    return m;
+}
+
+static void test_learning(void)
+{
+    ledmodel_t m;
+    /* a current at the centre of bin 8 (about 20 mA), so one bin takes each step whole */
+    float i = expf(-13.815511f + 8.0f * (0.405465f + 13.815511f) / 11.0f), h;
+    led_defaults(&m);
+    h = led_headroom(&m, i);
+    /* starving raises the table in use, not the confirmed one */
+    for (int n = 0; n < 20; n++)
+        CHECK(led_learn_step(&m, i, 0.0f, 0, 0.0f) == LED_READ_STARVING, "starving reading");
+    CHECK(led_corr_at(&m, i) > 3.9f && tmax(m.good) == 0.0, "rise pending: %g / %g", (double)led_corr_at(&m, i), tmax(m.good));
+    CHECK(fabsf(led_pending_at(&m, i) - led_corr_at(&m, i)) < 1e-5f, "pending = rise");
+    led_revert(&m);
+    CHECK(tmax(m.corr) == 0.0 && led_pending_at(&m, i) == 0.0f, "revert");
+    /* the sink at its rail counts as starving, whatever the tap says */
+    CHECK(led_learn_step(&m, i, 1.5f, 1, 0.0f) == LED_READ_STARVING, "at rail");
+    led_revert(&m);
+    /* a rise, then a settled reading at the same current: confirmed */
+    for (int n = 0; n < 10; n++)
+        led_learn_step(&m, i, 0.0f, 0, 0.0f);
+    float c = led_corr_at(&m, i);
+    CHECK(led_learn_step(&m, i, h + 0.1f, 0, 0.0f) == LED_READ_OK, "ok reading");
+    CHECK(fabsf(led_corr_at(&m, i) - (c - 0.01f)) < 1e-4f, "ok reading nudges by 10 %% of the error");
+    led_revert(&m);
+    CHECK(fabsf(led_corr_at(&m, i) - (c - 0.01f)) < 1e-4f, "confirmed survives revert: %g", (double)led_corr_at(&m, i));
+    /* a settled reading far away confirms nothing here */
+    led_defaults(&m);
+    for (int n = 0; n < 10; n++)
+        led_learn_step(&m, i, 0.0f, 0, 0.0f);
+    led_learn_step(&m, 1.0f, led_headroom(&m, 1.0f), 0, 0.0f);
+    led_revert(&m);
+    CHECK(tmax(m.corr) < 1e-6, "far reading confirms nothing: %g", tmax(m.corr));
+    /* an unsettled OK reading confirms nothing either */
+    for (int n = 0; n < 10; n++)
+        led_learn_step(&m, i, 0.0f, 0, 0.0f);
+    led_learn_step(&m, i, h + 0.6f, 0, 0.0f);
+    CHECK(tmax(m.good) == 0.0, "unsettled reading doesn't confirm");
+    /* starving, then well above target: the LED is back; the rise goes at once */
+    CHECK(led_learn_step(&m, i, 0.0f, 0, 0.0f) == LED_READ_STARVING &&
+          led_learn_step(&m, i, h + 1.5f, 0, 0.0f) == LED_READ_JUMP && tmax(m.corr) == 0.0, "jump reverts");
+    /* falls are confirmed straight away */
+    led_defaults(&m);
+    CHECK(led_learn_step(&m, i, 3.2f, 0, 0.0f) == LED_READ_HIGH && m.good[8] == m.corr[8] &&
+          led_corr_at(&m, i) < -0.19f, "high reading: fall confirmed");
+    led_defaults(&m);
+    led_shift_at(&m, i, -2.0f);
+    led_revert(&m);
+    CHECK(fabsf(led_corr_at(&m, i) + 2.0f) < 1e-4f, "probe shift down is confirmed: %g", (double)led_corr_at(&m, i));
+    /* the probe's finding spreads to the rest of the table in use, unconfirmed */
+    led_defaults(&m);
+    m.corr[11] = m.good[11] = 4.0f;
+    led_shift_at(&m, i, 3.0f);
+    CHECK(fabsf(led_corr_at(&m, i) - 3.0f) < 1e-4f && fabsf(m.corr[0] - 3.0f) < 1e-4f && m.corr[11] == 4.0f &&
+          tmax(m.good) == 4.0, "shift up spreads as a floor, pending");
+    led_revert(&m);
+    CHECK(fabsf(m.corr[0]) < 1e-6f && m.corr[11] == 4.0f, "shift up reverts");
+    led_shift_at(&m, i, -2.0f);
+    CHECK(fabsf(m.corr[11] + 2.0f) < 1e-4f && m.good[11] == 4.0f && m.good[8] == -2.0f, "shift down spreads as a ceiling");
+    /* fast fades: no rises, only clear falls */
+    led_defaults(&m);
+    CHECK(led_learn_step(&m, i, 0.0f, 0, 2.0f) == LED_READ_SKIP && tmax(m.corr) == 0.0, "fast: starving skipped");
+    CHECK(led_learn_step(&m, i, h + 0.5f, 0, 2.0f) == LED_READ_SKIP, "fast: near target skipped");
+    CHECK(led_learn_step(&m, i, 3.2f, 0, 2.0f) == LED_READ_SKIP, "fast: clamped tap skipped");
+    CHECK(led_learn_step(&m, i, h + 1.5f, 0, 2.0f) == LED_READ_HIGH && led_corr_at(&m, i) < -0.14f, "fast: clear fall learned");
+    /* moderate rates: half gain near target */
+    led_defaults(&m);
+    led_learn_step(&m, i, h + 0.5f, 0, 0.1f);
+    CHECK(fabsf(led_corr_at(&m, i) + 0.025f) < 1e-4f, "moderate rate: half gain (%g)", (double)led_corr_at(&m, i));
+    CHECK(led_learn_step(&m, 1e-8f, 0.0f, 0, 0.0f) == LED_READ_SKIP, "below 100 nA: skipped");
+    /* limits */
+    led_defaults(&m);
+    for (int n = 0; n < 200; n++)
+        led_learn_step(&m, i, 0.0f, 0, 0.0f);
+    CHECK(fabsf(led_corr_at(&m, i) - LED_CORR_LIMIT) < 1e-4f, "rise limited to %g", (double)LED_CORR_LIMIT);
+    /* open LED: starving with V_out at its ceiling, or with the correction near its limit */
+    CHECK(led_open_suspected(&m, i, 0.05f, 20.0f), "open: correction at limit");
+    CHECK(!led_open_suspected(&m, i, 0.3f, 20.0f), "open: cathode not starving");
+    CHECK(!led_open_suspected(&m, 20e-6f, 0.05f, 38.0f), "open: below 50 uA");
+    led_defaults(&m);
+    CHECK(!led_open_suspected(&m, i, 0.05f, 30.0f) && led_open_suspected(&m, i, 0.05f, VOUT_MAX_V), "open: ceiling");
+    /* loading a stored table */
+    float t[LED_NBINS];
+    for (int k = 0; k < LED_NBINS; k++)
+        t[k] = 1.0f;
+    t[2] = NAN;
+    t[3] = 50.0f;
+    led_load(&m, t);
+    CHECK(m.corr[2] == 0.0f && m.corr[3] == LED_CORR_LIMIT && m.good[5] == 1.0f && led_pending_at(&m, i) == 0.0f, "load");
+    led_reset_corr(&m);
+    CHECK(tmax(m.corr) == 0.0 && tmax(m.good) == 0.0, "reset");
+}
+
 static void test_params(void)
 {
     params_t p;
@@ -286,6 +387,7 @@ int main(void)
     test_fade();
     test_ledmodel();
     test_params();
+    test_learning();
     test_fade_chain();
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;
