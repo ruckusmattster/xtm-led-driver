@@ -963,8 +963,8 @@ over-the-air updates (reflash over USB-C with the module out).
 | 7 | UART RX (Board A) | B → A | 8 | BOOT0 | B → A |
 | 9 | A_OK | A → B | 10 | NRST | B → A (open-drain) |
 
-Board B's J1 has the same pinout; the ribbon is straight-through. UART at 115200 8N1 with 100 Ω
-series resistors at each end.
+Board B's J1 has the same pinout; the ribbon is straight-through. UART at 115200 8N1 with series
+resistors at each end (1 kΩ on Board B's TX and BOOT0, 100 Ω elsewhere).
 
 **J4, debug** (STDC14, Samtec FTSH-107, for the STLINK-V3MINIE): 3 +3V3 (sense), 4 SWDIO,
 5/7/11 GND, 6 SWCLK, 12 NRST, 13 VCP_RX, 14 VCP_TX; 1, 2, 8–10 not connected.

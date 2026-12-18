@@ -266,8 +266,8 @@ BOOT/RESET buttons, so Board B keeps only the power entry, the controls and the 
 
 <img src="images/board-b-iso-bottom.png" alt="Board B's back, with the two socket rows for the ESP32-S3-Zero" width="520">
 
-- **Power:** ribbon +5V5 (pins 1 and 3) through a 2 A ferrite and a B5819W Schottky to the
-  module's 5V pin, about 5.1 V. The module's regulator makes +3V3 for the encoder pull-ups and the
+- **Power:** ribbon +5V5 (pins 1 and 3) into 10 µF and a 2 A ferrite at the connector, then a
+  B5819W Schottky to the module's 5V pin, about 5.1 V. The module's regulator makes +3V3 for the encoder pull-ups and the
   LEDs. The Schottky keeps a USB supply out of Board A; nothing keeps Board A's supply out of a
   computer, so the module is flashed out of its sockets.
 - **Encoder:** Bourns PEC11R-4220F-S0024 (24 detents, push switch), with Bourns' recommended
@@ -277,7 +277,7 @@ BOOT/RESET buttons, so Board B keeps only the power entry, the controls and the 
 - **Antenna:** the module's antenna end sits at the board's edge over a copper keep-out; keep
   15 mm of clearance from metal, and the board at least 100 mm from Board A and the LED leads.
 - **Layout:** 60 × 45 mm, 1.6 mm, 1 oz, ENIG; power tracks 0.3 mm, the rest 0.2 mm; GND poured on
-  both sides.
+  both sides; nothing but pour within 3.6 mm of the M3 holes.
 
 GPIO assignments are in the [build guide's appendix](BUILD_GUIDE.md#appendix-a-connectors-and-pinouts).
 
@@ -293,7 +293,9 @@ A 10-way, 2.54 mm IDC ribbon, straight through, up to about 0.5 m (good to 1 m).
 | 7 | UART, B → A | 8 | BOOT0 (B → A) |
 | 9 | A_OK (A → B) | 10 | NRST (B → A, open-drain) |
 
-UART at 115200 8N1 with 100 Ω series resistors at each end; the transmit line sits between two
+UART at 115200 8N1 with series resistors at each end: 100 Ω, except 1 kΩ on the two lines
+Board B drives high (its TX and BOOT0), so a USB-powered module can't feed an unpowered Board A
+through its pin clamps; the transmit line sits between two
 grounds. BOOT0 and NRST let Board B reset Board A, and later reflash it through the STM32's ROM
 bootloader (the bootloader client isn't written yet). A_OK has a 100k pull-down on Board B, so an
 unplugged ribbon reads "not OK". The protocol is in [the firmware reference](FIRMWARE.md#the-link-between-the-boards).

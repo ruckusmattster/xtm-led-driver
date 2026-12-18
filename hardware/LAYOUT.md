@@ -133,7 +133,7 @@ IPC-2221 widths for a 10 °C rise, from `design/calc.py`, and what the layout sc
 
 ## Board B
 
-1.6 mm, two layers, 1 oz, ENIG: parts, signals and a GND pour on top, a GND pour on the bottom. 60.0 × 45.0 mm with a 2 mm corner radius; non-plated M3 holes at (4, 41) and (56, 4), with the encoder's panel nut as the third fixing.
+1.6 mm, two layers, 1 oz, ENIG: parts, signals and a GND pour on top, a GND pour on the bottom. 60.0 × 45.0 mm with a 2 mm corner radius; non-plated M3 holes at (4, 41) and (56, 4), with the encoder's panel nut as the third fixing. Tracks and vias stay 3.6 mm from the hole centres (rule areas, and a 0.5 mm hole-clearance rule in `board_b.kicad_dru`); only the GND pour goes closer.
 
 The ESP32 is a Waveshare ESP32-S3-Zero, bought with its pin headers fitted (ESP32-S3-Zero-M), plugged into two 1×9 2.54 mm female headers 15.24 mm apart on the **bottom** of the board. It brings its own USB-C, 3.3 V regulator and BOOT/RESET buttons, and comes out of its sockets to be flashed. It hangs behind the board because the operator panel sits on the encoder, only a few millimetres above the top side, while the module on its sockets stands 12–14 mm tall: allow that much, plus a millimetre or two, behind Board B in the enclosure.
 
@@ -142,13 +142,15 @@ The ESP32 is a Waveshare ESP32-S3-Zero, bought with its pin headers fitted (ESP3
 | U1 ESP32-S3-Zero on two 1×9 sockets | Bottom side, centred at (48.1, 33.0), long axis across the board: its antenna end at the right-hand edge, its USB-C end pointing into the board. Pins 1–9 (5V, GND, 3V3, IO1–IO6) along y = 25.4 from x 37.9 to 58.3; pins 10–18 (IO7–IO13, RX, TX) back along y = 40.6. No copper on either layer under the antenna end (a keep-out in the footprint); the silkscreen on the back names the module and marks both ends |
 | SW3 encoder | Top-left, shaft and nut through the operator panel |
 | D3–D5 with R15–R17, SW4 | Below the encoder, visible and reachable through the panel; J3 (external sync button) in the top-left corner |
-| J1 ribbon with R18–R23 | Left edge, the series resistors and R22 at the connector |
-| FB1, D1, C1, C3 | Between J1 and U1; C1 at U1's 5V pin, C3 at its 3V3 pin |
-| R7–R14, C8–C11 | R7, R9, R11, R13 at the encoder; R8, R10, R12, R14 and C8–C11 at U1's IO4–IO7 |
+| J1 ribbon with R18–R23, C2, FB1 | Left edge, the series resistors and R22 at the connector; C2 and FB1 beside its power pins |
+| D1, C1, C3 | D1 by U1's 5V pin, turned so the +5V5_F track runs straight in; C1 at U1's 5V pin, C3 at its 3V3 pin |
+| R7–R14, C8–C11 | R7, R9, R13 at the encoder, R11 beside its switch pin; R8, R10, R12, R14 and C8–C11 at U1's IO4–IO7 |
+| FID1–FID3 | Bottom left, top right and bottom right (over U1), at least 4 mm from the edges, in an asymmetric triangle |
 | J4, TP1–TP3 | Bottom edge and bottom middle |
 
 - Power: Board A's +5V5 through FB1 and D1 to U1's 5V pin, which is also the module's USB supply. D1 keeps USB power out of Board A; nothing keeps Board A's supply out of a computer plugged into the module, so the module is flashed out of its sockets, or with the ribbon unplugged.
 - Power tracks 0.3 mm (0.5 A at most), everything else 0.2 mm.
+- Front silkscreen names J3 (SYNC), J4's pins and the three test pads; the back names the module and marks its ends.
 - The two sockets must be exactly parallel: solder them with the module plugged in.
 - If the enclosure is metal, the antenna end needs a plastic window or 15 mm of clearance to the metal (Espressif's figure for its modules).
 - Mount Board B at least 100 mm from Board A and from the LED leads.

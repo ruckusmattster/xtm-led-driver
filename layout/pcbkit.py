@@ -547,6 +547,11 @@ class Layout:
         """Save the board and write its .kicad_pro (net classes, rules) and .kicad_dru."""
         self._project = (net_classes, patterns, rules, severities, dru)
         self.apply_net_classes()
+        # the fab export clips silkscreen off pads anyway (--subtract-soldermask); this makes plots
+        # from KiCad's own Plot dialog do the same
+        opts = self.board.GetPlotOptions()
+        opts.SetSubtractMaskFromSilk(True)
+        self.board.SetPlotOptions(opts)
         pcbnew.SaveBoard(self.pcb_path, self.board)
         return self.write_project()
 
