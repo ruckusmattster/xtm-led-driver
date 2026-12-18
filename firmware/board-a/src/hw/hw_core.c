@@ -168,6 +168,20 @@ void hw_tick_start(uint32_t hz)
     LL_TIM_EnableCounter(TIM6);
 }
 
+static int tick_was_on;
+
+void hw_tick_lock(int lock)
+{
+    if (lock) {
+        tick_was_on = NVIC_GetEnableIRQ(TIM6_DAC_IRQn) != 0u;
+        NVIC_DisableIRQ(TIM6_DAC_IRQn);
+        __DSB();
+        __ISB();
+    } else if (tick_was_on) {
+        NVIC_EnableIRQ(TIM6_DAC_IRQn);
+    }
+}
+
 void TIM6_DAC_IRQHandler(void)
 {
     if (LL_TIM_IsActiveFlag_UPDATE(TIM6)) {

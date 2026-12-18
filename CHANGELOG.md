@@ -3,6 +3,40 @@
 Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 2**. Nothing
 has been fabricated yet.
 
+## Board A firmware 1.2: external review (18 December 2026)
+
+Fixes from an independent review of firmware 1.1. No change to either board, the netlists, the
+Gerbers or the BOMs; the review's hardware points are open items in [STATUS.md](STATUS.md).
+
+- **Dead short with the comparator masked.** 1.1 masked COMP1 whenever a learned rise was
+  unconfirmed, and its background short check can't see a dead short (the tap clamps), so a short
+  in that window went unreported. Unconfirmed rises now mask it only for one 10 ms reading after
+  the LED starved, and a new backstop reports a short when the tap stays clamped high for 50 ms.
+- **Start-up probe at 5 µA.** After each 0.25 V step up, the probe now waits for the step to drain
+  out of C60 and for the tap's RC before judging, so a module above the model is found fully even
+  with C60 anywhere from 15 to 33 nF. Before, it could stop early with C60 above nominal.
+- **Failed NTC.** An NTC reading open or shorted for 1 s is an over-temperature fault until it reads
+  again; before, it silently disabled derating for its zone.
+- **The confirmed V_f table saves itself**, light off, at most once an hour, when it has moved
+  0.1 V from flash. Before, it was saved only with a settings save.
+- **Shared state between the 4 kHz tick and the main loop.** The command queue, the LED model, the
+  curve and calibration are changed with the tick held off; queued commands are taken before new
+  faults, so a clear can't swallow a fault arriving with it; a comparator trip during a tick keeps
+  V_out at its floor; a stale trip flag no longer fires after a later clear.
+- **DAC read-back now runs during fades** too, every 4 ms.
+- **Off during the tail** turns the light off at once; a fade to off takes the time asked, tail
+  included (a 400 ms fade took 440 ms).
+- **Link loss or identify while the light is starting** blinks at the level it was going to, not dark.
+- **Calibration mode entered from a lit fixture** drops unconfirmed learning; headroom learning in
+  calibration mode reads the raw channel's op-amp.
+- **Low-current headroom** can no longer be set below 0.5 V or above the high-current one.
+- **ADC scan order:** the cathode tap now follows VREFINT, so the sampling capacitor's charge from
+  the previous channel pulls the 1 MΩ tap by about 6 mV per volt rather than following V_out's 2.8 V.
+  The simulated board models this charge sharing.
+- **Docs:** the short trip time is 80–220 µs with the tap's RC, not 50–100 µs; test counts corrected.
+- Tests: `test_control` adds a `review` group (135 checks in all); run against 1.1's controller, it
+  fails in 10 places.
+
 ## Board A firmware 1.1 and project review (18 December 2026)
 
 No change to either board, the netlists, the Gerbers or the BOMs. Nothing here has run on hardware

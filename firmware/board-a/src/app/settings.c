@@ -45,7 +45,7 @@ int settings_set(params_t *p, uint8_t id, float v)
         p->h_hi = v;
         break;
     case PARAM_HEADROOM_LO:
-        if (!in(v, 0.4f, 2.0f)) return -2;
+        if (!in(v, 0.5f, 2.0f)) return -2;
         p->h_lo = v;
         break;
     case PARAM_I_MAX:

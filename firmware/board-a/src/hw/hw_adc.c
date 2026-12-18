@@ -7,15 +7,18 @@
 #include "stm32g4xx_ll_dma.h"
 #include "stm32g4xx_ll_dmamux.h"
 
-enum { R1_VOUT, R1_CATH, R1_V48, R1_NTC1, R1_NTC2, R1_NTC3, R1_NTC4, R1_VREF, R1_N };
+/* The cathode tap (1 M source) comes right after VREFINT: the sampling capacitor carries the previous
+ * channel's charge into it once a scan, so the lower that voltage, the less the reading is pulled up
+ * (about 6 mV per volt of difference, worst case; after V_out's ~2.8 V it would be ~18 mV). */
+enum { R1_VOUT, R1_V48, R1_NTC1, R1_NTC2, R1_NTC3, R1_NTC4, R1_VREF, R1_CATH, R1_N };
 enum { R2_G1, R2_G2, R2_G3, R2_G4, R2_N };
 
 static volatile uint16_t adc1_buf[R1_N];
 static volatile uint16_t adc2_buf[R2_N];
 static volatile float g_vdda = 3.3f;
 
-static const uint32_t seq1[R1_N] = { ADC1_CH_VOUT, ADC1_CH_CATH, ADC1_CH_V48, ADC1_CH_NTC1, ADC1_CH_NTC2,
-                                     ADC1_CH_NTC3, ADC1_CH_NTC4, LL_ADC_CHANNEL_VREFINT };
+static const uint32_t seq1[R1_N] = { ADC1_CH_VOUT, ADC1_CH_V48, ADC1_CH_NTC1, ADC1_CH_NTC2, ADC1_CH_NTC3,
+                                     ADC1_CH_NTC4, LL_ADC_CHANNEL_VREFINT, ADC1_CH_CATH };
 static const uint32_t seq2[R2_N] = { ADC2_CH_GMON1, ADC2_CH_GMON2, ADC2_CH_GMON3, ADC2_CH_GMON4 };
 static const uint32_t ranks[8] = { LL_ADC_REG_RANK_1, LL_ADC_REG_RANK_2, LL_ADC_REG_RANK_3, LL_ADC_REG_RANK_4,
                                    LL_ADC_REG_RANK_5, LL_ADC_REG_RANK_6, LL_ADC_REG_RANK_7, LL_ADC_REG_RANK_8 };

@@ -523,10 +523,10 @@ stop it going in the wrong way.
 cd firmware/board-a
 cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
 cmake --build build
-make -C tests                 # host tests: core 97,194 checks, link 85, controller 108; ASan/UBSan
+make -C tests                 # host tests: core 97,194 checks, link 85, controller 135; ASan/UBSan
 ```
 
-That gives `build/board_a.elf`, `.bin` and `.hex`: about 61 KB of the 126 KB available, depending on
+That gives `build/board_a.elf`, `.bin` and `.hex`: about 62 KB of the 126 KB available, depending on
 the toolchain (the last 2 KB page holds calibration and settings). If the toolchain isn't on your PATH, add
 `-DARM_TOOLCHAIN_DIR=/path/to/toolchain/bin` to the first `cmake` line.
 

@@ -10,7 +10,7 @@ firmware folder has its own README with the details
 
 ## Board A: STM32G431, C on ST's LL drivers
 
-Version 1.1. About 61 KB of the 126 KB of flash (61.2 KB with GCC 13.2), built with CMake and
+Version 1.2. About 62 KB of the 126 KB of flash (61.7 KB with GCC 13.2), built with CMake and
 arm-none-eabi-gcc 12 or later.
 
 ### Structure
@@ -91,11 +91,11 @@ voltage-mode tail that takes the light smoothly to dark.
 
 | Condition | Detection | Response |
 | --- | --- | --- |
-| Shorted LED | At turn-on: the probe can't pull the cathode down ([above](#turning-on)). While lit: COMP1 on the cathode tap (3.0 V; masked while V_out leads a change, or while a learned rise is unconfirmed); V_out − V_cathode under 15 V for 20 ms | All four gate clamps from the comparator's interrupt in about 1 µs |
+| Shorted LED | At turn-on: the probe can't pull the cathode down ([above](#turning-on)). While lit: COMP1 on the cathode tap (3.0 V), masked while V_out leads a change, and for one 10 ms reading after the LED starved with a rise still unconfirmed. Backstops in the background: V_out − V_cathode under 15 V for 20 ms (a partial short), and the tap clamped high for 50 ms whatever the mask (a dead short) | All four gate clamps from the comparator's interrupt in about 1 µs; 80–220 µs in all with the tap's 1 MΩ / 1 nF, depending on how hard the cathode is driven |
 | Open LED | The cathode under 0.15 V for 200 ms with more than 50 µA asked for, and either V_out at its 38 V ceiling or the learned correction at that current 9 V or more: at any level, in the simulation 0.6–1.5 s after turning on | V_out to the floor; unconfirmed learning thrown away |
 | Undervoltage | 48 V under 40 V for 20 ms | Off until it recovers |
 | Buck | Power-good lost | Fault |
-| Over-temperature | Four NTCs: derate from 95 / 90 / 90 / 75 °C, trip 15 °C higher | Derate, then off until cool |
+| Over-temperature | Four NTCs: derate from 95 / 90 / 90 / 75 °C, trip 15 °C higher. An NTC reading open or shorted for 1 s counts as too hot | Derate, then off until cool (and until a failed NTC reads again) |
 | DAC | Register read-back every few ms (the reference alarm included) | Fault |
 | Firmware | 50 ms independent watchdog; the buck held off in reset | Restart into a safe state |
 
@@ -144,7 +144,9 @@ LED starves for ever, so what it raises is never confirmed. Everything unconfirm
 on every fault and every turn-off, and at once if the cathode jumps 1 V above target right after
 starving (a lead that let go and came back). The correction is limited to ±10 V.
 
-`vf` on the console prints both copies; `vfreset` (light off) clears them and saves.
+The confirmed table is saved by itself with the light off, at most once an hour, when any bin has
+moved more than 0.1 V from what flash holds (flash is good for about 10,000 writes). `vf` on the
+console prints both copies; `vfreset` (light off) clears them and saves.
 
 ### Storage
 
@@ -178,12 +180,12 @@ The console commands are listed in the [build guide](BUILD_GUIDE.md#appendix-b-b
 
 | Test | Checks | What |
 | --- | --- | --- |
-| `test_core` | 97,191 | The brightness curve and light matching, channel calibration and blend, the fade engine (every tick of a full-range fade), the LED model and its learning rules, framing, parameter storage |
+| `test_core` | 97,194 | The brightness curve and light matching, channel calibration and blend, the fade engine (every tick of a full-range fade), the LED model and its learning rules, framing, parameter storage |
 | `test_link` | 85 | Link-loss detection, HOLD and the status flags at five uptimes, including either side of the 24.9 days where a signed millisecond difference wraps, and 26 days on from each |
-| `test_control` | 103 | The controller on a simulated board (`sim_board.h`): V_out with its time constant, the LED's exponential current against C60, the sinks and body diodes, the cathode tap's RC and clamp, COMP1's interrupt. Starts at every level, open and intermittent LEDs, shorts at start and while lit, a learned table from another module, modules 2 V below to 6 V above typical, fast fades, the fault policy and the command queue |
+| `test_control` | 135 | The controller on a simulated board (`sim_board.h`): V_out with its time constant, the LED's exponential current against C60, the sinks and body diodes, the cathode tap's RC and clamp, the ADC's charge sharing into the tap, COMP1's interrupt. Starts at every level, open and intermittent LEDs, shorts at start and while lit, a learned table from another module, modules 2 V below to 6 V above typical, C60 from 15 to 33 nF, fast fades, failed NTCs, the fault policy and the command queue |
 
 `tests/test_control name...` runs some of its groups (`starts`, `open`, `intermittent`, `short`,
-`bad_table`, `fault_levels`, `retries`, `shapes`, `fast_fades`, `misc`).
+`bad_table`, `fault_levels`, `retries`, `shapes`, `fast_fades`, `misc`, `review`).
 
 ## The link between the boards
 
@@ -283,6 +285,11 @@ Nothing here has run on hardware yet: the figures come from the simulated board.
 - **An open LED below about 50 µA (`b` 0.18 at the default 1.4 A full scale) isn't reported.** Nothing flows and nothing is
   harmed; the light is just dark, and reconnecting it is normal. Above that it's reported within
   about 1.5 s at any level.
+- **Leakage at the bottom of the range when hot.** The 68 nA of FET leakage budgeted at room
+  temperature is already 1.4% of the 5 µA bottom; drain leakage grows steeply with temperature,
+  and Q1 runs near 127 °C at full output in 45 °C air. Right after a long run at full output the
+  bottom of a fade may sit brighter until Q1 cools. Measure it at bring-up (bottom current with
+  Q1 hot) before relying on 5 µA; raising the **Bottom current** setting is the remedy.
 - **The learned table is only as good as the simulation's LED.** It models the module's forward
   voltage as the datasheet's curve shifted and tilted; a real module's shape at the bottom of the
   range, and C60's real value, are the first things to check at bring-up (`vf` after a few fades).

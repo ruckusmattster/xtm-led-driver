@@ -138,7 +138,7 @@ been measured on hardware yet.
 | Response | Snaps within 5 ms; fades updated at 4 kHz, from instant to 10 minutes |
 | Input | 48 V DC (43.2–52.8 V) from a Mean Well LRS-100-48; about 45 W at full output |
 | LED voltage | 3.5 V floor to 38 V usable, 40.4 V hard ceiling |
-| Protection | Shorted LED (every sink clamped within 50–100 µs), open LED, undervoltage, four temperature sensors with derating, DAC read-back, watchdog, 3 A fuse, TVS on input and output |
+| Protection | Shorted LED (every sink clamped within 80–220 µs), open LED, undervoltage, four temperature sensors with derating, DAC read-back, watchdog, 3 A fuse, TVS on input and output |
 | Link loss | Board A blinks twice and settles at 20% if Board B goes quiet; planned restarts hold the level |
 | Control | Home Assistant (ESPHome native API), encoder with push, sync button and a header for a panel-mount button |
 | Group sync | ESP-NOW broadcast, fixture to fixture, HMAC-SHA256 authenticated; no router or HA in the path |
@@ -151,7 +151,7 @@ been measured on hardware yet.
 | ✅ Schematics (as code) with connectivity check | Done; 0 ERC errors on both boards |
 | ✅ Part numbers | Every numbered part checked against a distributor or manufacturer page (29 Sep 2026) |
 | ✅ PCB layout | Done by script; both boards 0 DRC errors, 0 unconnected |
-| ✅ Board A firmware 1.1 | Builds (about 61 KB of 126 KB); host tests pass: 97,194 checks on the core, 85 on the link code, 108 on the controller against a simulated board |
+| ✅ Board A firmware 1.2 | Builds (about 62 KB of 126 KB); host tests pass: 97,194 checks on the core, 85 on the link code, 135 on the controller against a simulated board |
 | ✅ Board B firmware | ESPHome config validates; 89 unit checks and a 43-check end-to-end test on ESPHome's Linux build pass |
 | ⏳ ESP32-S3 build | Not yet run; the CI workflow in `.github/workflows/` runs it on every push |
 | ⏳ Fabrication, assembly, bring-up, flicker measurements | Not started |

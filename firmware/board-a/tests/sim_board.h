@@ -12,7 +12,8 @@
  *              they need, less in proportion below it, nothing with the gate clamps on. The FETs'
  *              body diodes hold the cathode above -0.6 V.
  *   tap        1 M / 1 nF from the cathode, clamped by D3 to 3.3 V plus a diode; the ADC and COMP1
- *              (3.0 V) read it.
+ *              (3.0 V) read it. Once a scan (784 us) the ADC's 5 pF sampling capacitor arrives charged to
+ *              the previous channel's voltage (VREFINT, 1.21 V) and shares it with the tap's 1 nF.
  */
 #ifndef SIM_BOARD_H
 #define SIM_BOARD_H
@@ -22,7 +23,8 @@
 #include "config.h"
 #include "control.h"
 
-#define SIM_C60_F   23e-9
+#define SIM_ADC_SCAN_S 784e-6
+#define SIM_ADC_SHARE  (5e-12 / (1e-9 + 5e-12))
 #define SIM_TAP_TAU 1e-3
 #define SIM_SUBSTEPS 4
 
@@ -34,12 +36,16 @@ typedef struct {
     int pg_bad;                   /* buck power-good forced low */
     int dac_dead;                 /* the DAC80504 fails its start-up check and its read-back */
     double temp_c;
+    double c60;                   /* C60 plus the LED's own capacitance, farads (23 nF unless a test says) */
+    double adc_prev_v;            /* the ADC channel converted before the tap */
+    int ntc_bad;                  /* an NTC reads open */
 
     /* plant state */
     double vout, vcmd, vled, tap, i_led, i_sink;
     uint16_t reg[16], active[NCH];
     int clamps, comp_irq;
     uint32_t ms, ticks;
+    double t_scan;
 
     /* what the tests look at */
     int faults, saves, dac_inits;
@@ -96,7 +102,7 @@ static void sim_substep(double dt)
         double lo = v_old, hi = S.vout + 0.6 > v_old ? S.vout + 0.6 : v_old;
         for (int n = 0; n < 50; n++) {
             double mid = 0.5 * (lo + hi);
-            if (SIM_C60_F * (mid - v_old) / dt - sim_sink(i_set, v_need, S.vout - mid) < 0.0)
+            if (S.c60 * (mid - v_old) / dt - sim_sink(i_set, v_need, S.vout - mid) < 0.0)
                 lo = mid;
             else
                 hi = mid;
@@ -107,7 +113,7 @@ static void sim_substep(double dt)
         double lo = -80.0, hi = log(5.0);
         for (int n = 0; n < 60; n++) {
             double mid = 0.5 * (lo + hi), i = exp(mid), v = sim_vf(i);
-            if (SIM_C60_F * (v - v_old) / dt + i - sim_sink(i_set, v_need, S.vout - v) < 0.0)
+            if (S.c60 * (v - v_old) / dt + i - sim_sink(i_set, v_need, S.vout - v) < 0.0)
                 lo = mid;
             else
                 hi = mid;
@@ -126,6 +132,11 @@ static void sim_substep(double dt)
     double vc = S.vout - v_new;
     double drive = vc > 3.8 ? 3.8 : (vc < -0.6 ? -0.6 : vc);
     S.tap += (drive - S.tap) * (1.0 - exp(-dt / SIM_TAP_TAU));
+    S.t_scan += dt;
+    if (S.t_scan >= SIM_ADC_SCAN_S) {
+        S.t_scan -= SIM_ADC_SCAN_S;
+        S.tap += (S.adc_prev_v - S.tap) * SIM_ADC_SHARE;
+    }
 }
 
 static double sim_cath(void) { return S.vout - S.vled; }
@@ -135,6 +146,7 @@ static double sim_tap_adc(void) { return S.tap < 0.0 ? 0.0 : (S.tap > 3.3 ? 3.3 
 uint32_t hw_millis(void) { return S.ms; }
 void hw_delay_us(uint32_t us) { (void)us; }
 void hw_iwdg_kick(void) {}
+void hw_tick_lock(int lock) { (void)lock; }
 void hw_clamps(int on) { S.clamps = on; }
 int hw_buck_pg(void) { return !S.pg_bad; }
 float hw_adc_cath_fast(void) { return (float)sim_tap_adc(); }
@@ -159,6 +171,8 @@ void hw_adc_read(analog_t *a)
     double r = (double)NTC_R25 * exp((double)NTC_B * (1.0 / (S.temp_c + 273.15) - 1.0 / 298.15));
     for (int n = 0; n < 4; n++)
         a->ntc_v[n] = (float)(3.3 * r / (r + (double)NTC_RPULL));
+    if (S.ntc_bad)
+        a->ntc_v[1] = 3.3f;
     /* the op-amp of the channel carrying the current goes to its rail when the sink is starved */
     int m = 0;
     for (int k = 1; k < NCH; k++)
@@ -254,6 +268,8 @@ static void sim_reset_shape(double off, double slope)
     S.slope = slope;
     S.v48 = 48.0;
     S.temp_c = 25.0;
+    S.c60 = 23e-9;
+    S.adc_prev_v = 1.21;
     S.clamps = 1;
     S.vout = S.vcmd = (double)VOUT_FLOOR_V;
     S.vled = (double)VOUT_FLOOR_V + 0.6;                       /* C60 as a turn-off leaves it */

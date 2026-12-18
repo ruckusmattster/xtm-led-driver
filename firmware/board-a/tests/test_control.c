@@ -233,7 +233,7 @@ static void test_bad_table(void)
         led_load(&m, S.saved.vf_corr);
         g = (double)led_corr_at(&m, (float)amps(0.5));
     }
-    CHECK(S.saves == 1 && g > 2.5, "LED 3 V high: confirmed and saved (%.2f)", g);
+    CHECK(S.saves >= 1 && g > 2.5, "LED 3 V high: confirmed and saved (%.2f)", g);
 }
 
 static void test_fault_levels(void)
@@ -333,7 +333,7 @@ static void test_shapes(void)
     for (unsigned n = 0; n < sizeof(offs) / sizeof(offs[0]); n++) {
         sim_reset(offs[n]);
         int t = snap_on(0.5, 2000);
-        CHECK(t >= 0 && t < 60, "module %+.0f V: lit after %d ms", offs[n], t);
+        CHECK(t >= 0 && t < 100, "module %+.0f V: lit after %d ms", offs[n], t);
         run_ms(2000);
         control_level(lvl(1.0), 2000);
         run_ms(2500);
@@ -391,6 +391,131 @@ static void test_fast_fades(void)
     CHECK(t >= 0 && S.faults == 0, "back on from the tail after %d ms", t);
 }
 
+/* the December 2026 external review's findings */
+static void test_review(void)
+{
+    /* the probe at 5 uA with C60 off its nominal value (X7R under bias, or a different part): it must
+     * still find a module well above the model, and not stop early */
+    const double cs[] = { 15e-9, 23e-9, 33e-9 }, offs[] = { 3.0, 6.0 };
+    for (unsigned a = 0; a < 3; a++)
+        for (unsigned b = 0; b < 2; b++) {
+            sim_reset(offs[b]);
+            S.c60 = cs[a];
+            control_level(lvl(0.6), 3000);
+            int starve = 0;
+            for (int ms = 0; ms < 3300; ms++) {
+                run_ms(1);
+                if (control_state() == CTL_ON && sim_cath() < 0.08)
+                    starve++;
+            }
+            CHECK(S.faults == 0 && starve < 150, "C60 %.0f nF, module %+.0f V: fade-in from black starves %d ms",
+                  cs[a] * 1e9, offs[b], starve);
+            CHECK(fabs(S.i_led - amps(0.6)) / amps(0.6) < 0.05, "C60 %.0f nF, module %+.0f V: ends at the level",
+                  cs[a] * 1e9, offs[b]);
+        }
+    /* a dead short while rises are pending: a lead that let go a moment ago, or the start-up probe's
+     * finding spread across the table on a module above the model. Caught, not left burning */
+    sim_reset(0.0);
+    snap_on(0.6, 500);
+    run_ms(1000);
+    S.open = 1;
+    run_ms(150);
+    S.open = 0;
+    S.shorted = 1;
+    int t = run_until(in_fault, 500);
+    CHECK(t >= 0 && t <= 60 && S.last_fault == LFAULT_SHORT, "short after a lead came back: fault after %d ms", t);
+    S.shorted = 0;
+    sim_reset(3.0);
+    control_level(lvl(0.8), 3000);
+    run_ms(1500);
+    S.shorted = 1;
+    t = run_until(in_fault, 500);
+    CHECK(t >= 0 && t <= 5 && S.last_fault == LFAULT_SHORT, "short during a fade-in on a module above the model: fault after %d ms", t);
+    S.shorted = 0;
+    /* an NTC reading open is an over-temperature fault that stays until it reads again */
+    sim_reset(0.0);
+    snap_on(0.5, 500);
+    S.ntc_bad = 1;
+    run_ms(1500);
+    CHECK(in_fault() && S.last_fault == LFAULT_OVERTEMP, "NTC open: fault %d", S.last_fault);
+    run_ms(5000);
+    CHECK(in_fault(), "NTC open: stays in fault");
+    S.ntc_bad = 0;
+    run_ms(2000);
+    CHECK(!in_fault(), "NTC back: fault clears");
+    /* off now during the tail means off now */
+    sim_reset(0.0);
+    snap_on(0.5, 500);
+    run_ms(200);
+    control_level(0, 3000);
+    run_ms(2800);
+    CHECK(control_state() == CTL_TAIL, "in the tail");
+    control_level(0, 0);
+    run_ms(2);
+    CHECK(is_off(), "off during the tail: off at once");
+    /* a fade to off takes the time asked for, tail included */
+    sim_reset(0.0);
+    snap_on(0.5, 500);
+    run_ms(200);
+    control_level(0, 400);
+    int t_off = run_until(is_off, 2000);
+    CHECK(t_off >= 380 && t_off <= 420, "400 ms fade to off took %d ms", t_off);
+    /* a clear already queued doesn't clear a fault that arrives in the same millisecond */
+    sim_reset(0.0);
+    snap_on(0.5, 500);
+    run_ms(100);
+    control_clear_fault();
+    control_force_fault(LFAULT_BUCK);
+    run_ms(5);
+    CHECK(in_fault(), "a queued clear doesn't swallow a new fault");
+    control_clear_fault();
+    run_ms(5);
+    /* the confirmed table is saved by itself once the light is off */
+    sim_reset(3.0);
+    snap_on(0.5, 500);
+    run_ms(3000);
+    control_level(0, 0);
+    run_ms(50);
+    CHECK(S.saves >= 1 && table_max(S.saved.vf_corr) > 2.0, "learned table saved at turn-off (%d saves, %.2f)", S.saves,
+          table_max(S.saved.vf_corr));
+    int saves = S.saves;
+    snap_on(0.5, 500);
+    run_ms(500);
+    control_level(0, 0);
+    run_ms(50);
+    CHECK(S.saves == saves, "not again within the hour");
+    /* the DAC is read back during a long fade too */
+    sim_reset(0.0);
+    snap_on(0.2, 500);
+    control_level(lvl(0.9), 10000);
+    run_ms(1000);
+    uint32_t e0 = control_dac_errors();
+    S.reg[DAC8_REG_GAIN] = 0x1234;
+    run_ms(100);
+    CHECK(control_dac_errors() > e0, "DAC read-back runs while fading");
+    /* link loss while still starting: the blinks are at the level it was going to, not dark */
+    sim_reset(0.0);
+    control_level(lvl(0.6), 0);
+    run_ms(1);
+    control_link_lost();
+    run_ms(150);
+    CHECK(control_level_target() > lvl(0.3), "link loss while starting: blinks at the level (%u)", control_level_target());
+    run_ms(3000);
+    CHECK(control_level_target() == lvl((double)sim_params.fallback_b), "then the fallback");
+    /* calibration mode entered from a lit fixture: nothing learned before it is kept */
+    sim_reset(0.0);
+    snap_on(0.3, 500);
+    S.open = 1;
+    run_ms(200);
+    S.open = 0;
+    control_raw(2, 1000);
+    run_ms(20);
+    CHECK(table_max(control_led()->corr) < 0.01, "calibration from lit: pending rise dropped (%.2f)",
+          table_max(control_led()->corr));
+    control_raw_exit();
+    run_ms(5);
+}
+
 static void test_misc(void)
 {
     sim_reset(0.0);
@@ -442,7 +567,7 @@ static const struct { const char *name; void (*fn)(void); } TESTS[] = {
     { "starts", test_starts }, { "open", test_open }, { "intermittent", test_intermittent },
     { "short", test_short }, { "bad_table", test_bad_table }, { "fault_levels", test_fault_levels },
     { "retries", test_retries }, { "shapes", test_shapes }, { "fast_fades", test_fast_fades },
-    { "misc", test_misc },
+    { "misc", test_misc }, { "review", test_review },
 };
 
 int main(int argc, char **argv)
