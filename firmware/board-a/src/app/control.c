@@ -20,8 +20,13 @@
 #define PROBE_WAIT_MAX_S  2.0f
 #define PROBE_STEP_TICKS  4u        /* then V_out steps down 0.5 V every millisecond */
 #define PROBE_STEP_V      0.5f
-#define PROBE_UP_TICKS    4u        /* a starving probe: V_out steps up 0.25 V at most every millisecond */
-#define PROBE_UP_V        0.25f
+#define PROBE_UP_V        0.25f     /* a starving probe: V_out steps up 0.25 V at a time ... */
+#define PROBE_UP_DWELL_S  0.003f    /* ... and waits 3 ms (three tap time constants) plus twice the time the
+                                     * probe takes to pull the step back out of C60 before the next one */
+#define HIGH_TAP_MS       50u       /* the tap clamped high this long while lit is a short, mask or not */
+#define NTC_BAD_MS        1000u     /* an NTC reading open or shorted this long is an over-temperature fault */
+#define AUTOSAVE_MS       3600000u  /* a changed confirmed table is saved at most once an hour, light off */
+#define AUTOSAVE_DV       0.1f      /* ... when a bin has moved this far from what flash holds */
 #define PROBE_STILL_V     0.03f     /* a cathode reading counts once it moves less than this in 1 ms */
 #define PROBE_SHIFT_MIN_V 0.3f      /* the probe moves the table when it finds the LED further away */
 #define CMDQ_LEN          8u        /* commands from the main loop to the tick */
@@ -77,6 +82,7 @@ typedef struct {
     int force_write;
     uint32_t phase_ticks, pause_ticks, probe_wait_ticks;
     float probe_v0;                     /* V_out the probe started at */
+    uint32_t probe_up_ticks, probe_last_up;
     float vc_hist[4];                   /* the last millisecond of cathode readings, one per tick */
     int phase;
     int raw_ch;
@@ -93,7 +99,9 @@ typedef struct {
     float total_last;                   /* modelled total at the last applied codes, for monotonic fades */
 
     /* background */
-    uint32_t last_ms, t_fault_ms, t_last_fault_ms, retries, uv_ms, pg_ms, open_ms, short_ms;
+    uint32_t last_ms, t_fault_ms, t_last_fault_ms, retries, uv_ms, pg_ms, open_ms, short_ms, high_ms, ntc_bad_ms;
+    uint32_t t_autosave_ms;
+    uint8_t temp_ok[4];
     uint32_t rb_seen, rb_window_ms, rb_window_errs;
     uint32_t last_learn_ms;
     int save_pending;
@@ -171,6 +179,7 @@ static void enter_fault(uint8_t f)
     C.fault_level = (C.state == CTL_ON || C.state == CTL_STARTING) ? C.level_target : 0u;
     C.led_revert_req = 1;                           /* nothing learned since the last confirmation counts */
     C.fault = f;
+    C.phase = 0;
     C.state = CTL_FAULT;
     codes_zero();
     C.force_write = 1;
@@ -218,14 +227,15 @@ static void start_on(float b, float fade_s)
     C.vcmd = vout_target(C.i_probe);                 /* the probe's V_out; tick_on raises it ahead of the current */
     C.probe_v0 = C.vcmd;
     C.comp_mask = COMP_MASK_TICKS;
+    float ip = C.i_probe > 1e-9f ? C.i_probe : 1e-9f;
     /* time for the probe to pull C60 (charged to about V_out when V_out rose) down to the headroom
      * target, twice over */
-    float vp = vout_target(C.i_probe);
-    float wait = clampf(2.0f * CATH_C_F * vp / (C.i_probe > 1e-9f ? C.i_probe : 1e-9f), PROBE_WAIT_MIN_S, PROBE_WAIT_MAX_S);
+    float wait = clampf(2.0f * CATH_C_F * C.vcmd / ip, PROBE_WAIT_MIN_S, PROBE_WAIT_MAX_S);
     C.probe_wait_ticks = (uint32_t)(wait * (float)TICK_HZ);
+    float dwell = PROBE_UP_DWELL_S + 2.0f * CATH_C_F * PROBE_UP_V / ip;
+    C.probe_up_ticks = (uint32_t)(clampf(dwell, 0.001f, 0.1f) * (float)TICK_HZ);
+    C.probe_last_up = 0;
 }
-
-static float codes_total(const uint16_t *codes);
 
 static void go_on(void)
 {
@@ -259,8 +269,11 @@ static void level_cmd(uint16_t level, float t)
             if (t <= 0.0f)
                 go_off_now();
             else {
+                /* the fade, then the voltage-mode tail, take t between them */
                 C.tail_s = clampf(t * TAIL_FRACTION, TAIL_MIN_S, TAIL_MAX_S);
-                fade_start(&C.fade, 0.0f, t * (1.0f - TAIL_FRACTION));
+                if (C.tail_s > 0.5f * t)
+                    C.tail_s = 0.5f * t;
+                fade_start(&C.fade, 0.0f, t - C.tail_s);
                 C.off_after_fade = 1;
             }
         } else {
@@ -270,7 +283,9 @@ static void level_cmd(uint16_t level, float t)
         C.total_last = codes_total(C.codes);
         break;
     case CTL_TAIL:
-        if (level > 0) {
+        if (level == 0 && t <= 0.0f)
+            go_off_now();                            /* off now means now, tail or not */
+        else if (level > 0) {
             /* let the saturated sink unwind before V_out comes back up */
             codes_zero();
             C.b_target = b;
@@ -299,6 +314,9 @@ static void handle_cmd(const cmd_t *c)
         if (C.state == CTL_FAULT)
             break;
         if (C.state != CTL_RAW) {
+            if (C.state != CTL_OFF)
+                C.led_revert_req = 1;
+            C.i_applied = 0.0f;
             codes_zero();
             channels_disarm_all(&C.ch);
             fade_init(&C.fade, 0.0f);
@@ -385,11 +403,15 @@ static void tick_starting(void)
     if (C.phase_ticks < PROBE_SETTLE_TICKS)
         return;
     int still = fabsf(vc - vc_1ms) <= PROBE_STILL_V;
+    if (C.probe_last_up && C.phase_ticks - C.probe_last_up < C.probe_up_ticks)
+        return;                                      /* after a step up: let C60 and the tap settle */
     if (vc < LEARN_VC_LOW_V) {                       /* starving */
-        if (!still || C.phase_ticks % PROBE_UP_TICKS)
+        if (!still)
             return;
-        if (C.vcmd + PROBE_UP_V <= fminf(C.probe_v0 + LED_OPEN_CORR_V, VOUT_MAX_V))
+        if (C.vcmd + PROBE_UP_V <= fminf(C.probe_v0 + LED_OPEN_CORR_V, VOUT_MAX_V)) {
             C.vcmd += PROBE_UP_V;
+            C.probe_last_up = C.phase_ticks;
+        }
         else {
             C.vcmd = C.probe_v0;                     /* nothing conducts: most likely an open LED, which */
             go_on();                                 /* the open-LED check will report; nothing learned */
@@ -502,10 +524,13 @@ static void comp_update(void)
     int mask = 1;
     if (C.state == CTL_ON || C.state == CTL_RAW) {
         float i = C.i_applied > 1e-9f ? C.i_applied : 1e-9f;
-        /* the cathode we expect, if the LED is where the confirmed table puts it: a rise still pending
-         * (the LED was starving, perhaps disconnected) can't be counted on. A real short is still
-         * caught by the V_f monitor in the background. */
-        float expect = C.vmodel - led_vf(&C.led, i) + led_pending_at(&C.led, i);
+        /* the cathode we expect. While the LED was starving at the last reading (perhaps disconnected),
+         * a rise still pending can't be counted on: a lead coming back would trip a false short. That
+         * window closes at the next reading (10 ms): a cathode that has jumped high reverts the rise and
+         * the comparator is armed again; and the background's clamped-tap check covers it regardless. */
+        float expect = C.vmodel - led_vf(&C.led, i);
+        if (C.led.starved)
+            expect += led_pending_at(&C.led, i);
         mask = expect > CATH_TRIP_MAX_V - 0.4f;
     }
     if (mask)
@@ -530,7 +555,8 @@ static void comp_update(void)
 
 static void outputs_write(void)
 {
-    hw_buckdac_set((BUCK_V0 - C.vcmd) / BUCK_K);
+    /* a comparator trip since this tick began has already sent V_out to its floor: keep it there */
+    hw_buckdac_set(C.fault_isr ? VDAC_MAX_V : (BUCK_V0 - C.vcmd) / BUCK_K);
     int changed = 0;
     for (int k = 0; k < NCH; k++) {
         if (C.codes[k] != C.written[k] || C.force_write) {
@@ -540,13 +566,11 @@ static void outputs_write(void)
         }
     }
     C.force_write = 0;
-    if (changed) {
+    if (changed)
         dac8_load();
-        return;
-    }
     if ((C.ticks & 15u) != 0u)
         return;
-    /* idle tick: read one register back and compare with what it should hold; STATUS must show no
+    /* every 4 ms, fading or not: read one register back and compare with what it should hold; STATUS must show no
      * reference alarm (the DAC shuts its outputs off while one is present) */
     static const uint8_t regs[8] = { DAC8_REG_DAC0, DAC8_REG_DAC0 + 1, DAC8_REG_DAC0 + 2, DAC8_REG_DAC0 + 3,
                                      DAC8_REG_SYNC, DAC8_REG_GAIN, DAC8_REG_CONFIG, DAC8_REG_STATUS };
@@ -571,20 +595,22 @@ static void outputs_write(void)
 void control_tick(void)
 {
     C.ticks++;
-    if (C.fault_isr && C.state != CTL_FAULT) {
-        C.fault_isr = 0;
-        enter_fault(LFAULT_SHORT);
-    }
-    if (C.fault_req) {
-        if (C.state != CTL_FAULT)
-            enter_fault(C.fault_req);
-        C.fault_req = 0;
-    }
+    /* commands first, so a clear already queued can't clear a fault that arrives with it */
     while (C.q_tail != C.q_head) {
         cmd_t c = C.q[C.q_tail % CMDQ_LEN];
         __asm volatile("" ::: "memory");
         C.q_tail++;
         handle_cmd(&c);
+    }
+    if (C.fault_isr) {
+        C.fault_isr = 0;
+        if (C.state != CTL_FAULT)
+            enter_fault(LFAULT_SHORT);
+    }
+    if (C.fault_req) {
+        if (C.state != CTL_FAULT)
+            enter_fault(C.fault_req);
+        C.fault_req = 0;
     }
     switch (C.state) {
     case CTL_STARTING: tick_starting(); break;
@@ -621,6 +647,7 @@ void control_fault_isr(void)
  * commands every 250 us, so that only happens if something floods it, and the last word wins. */
 static void post(uint8_t kind, int ch, uint16_t level, uint16_t code, float fade_s)
 {
+    hw_tick_lock(1);
     uint32_t h = C.q_head;
     if (h - C.q_tail >= CMDQ_LEN)
         h--;                                         /* full: overwrite the newest */
@@ -632,6 +659,7 @@ static void post(uint8_t kind, int ch, uint16_t level, uint16_t code, float fade
     c->fade_s = fade_s;
     __asm volatile("" ::: "memory");
     C.q_head = h + 1u;
+    hw_tick_lock(0);
 }
 
 static void seq_cancel(void) { C.seq.active = 0; }
@@ -668,16 +696,20 @@ void control_clear_fault(void)
 
 int control_vf_reset(void)
 {
-    if (C.state != CTL_OFF && C.state != CTL_FAULT)
+    hw_tick_lock(1);
+    int ok = C.state == CTL_OFF || C.state == CTL_FAULT;
+    if (ok)
+        led_reset_corr(&C.led);
+    hw_tick_lock(0);
+    if (!ok)
         return -1;
-    led_reset_corr(&C.led);
     C.save_pending = 1;
     return 0;
 }
 
 static void seq_begin(int blinks, uint16_t l_final, uint32_t final_ms)
 {
-    uint16_t l = control_level_now();
+    uint16_t l = C.state == CTL_STARTING ? C.level_target : control_level_now();
     C.seq.from_off = (C.state == CTL_OFF);
     if (C.seq.from_off)
         l = curve_level_from_b(0.35f);
@@ -698,22 +730,23 @@ void control_identify(int blinks)
 {
     if (C.state == CTL_FAULT)
         return;
-    uint16_t back = C.state == CTL_OFF ? 0 : control_level_now();
+    uint16_t back = C.state == CTL_OFF ? 0 : C.state == CTL_STARTING ? C.level_target : control_level_now();
     seq_begin(blinks < 1 ? 1 : blinks, back, 300);
 }
 
 void control_link_lost(void)
 {
-    uint16_t fbl = curve_level_from_b(C.p->fallback_b);
+    uint16_t fb = curve_level_from_b(C.p->fallback_b);
     if (C.state == CTL_FAULT) {
-        if (C.fault_level > fbl)
-            C.fault_level = fbl;                       /* a retry comes back no brighter than the fallback */
+        hw_tick_lock(1);
+        if (C.fault_level > fb)
+            C.fault_level = fb;                        /* a retry comes back no brighter than the fallback */
+        hw_tick_lock(0);
         return;
     }
     if (C.state != CTL_ON && C.state != CTL_STARTING)
         return;                                        /* a dark fixture stays dark */
     uint16_t now = C.level_target;
-    uint16_t fb = curve_level_from_b(C.p->fallback_b);
     seq_begin(2, now < fb ? now : fb, 2000);
 }
 
@@ -727,7 +760,7 @@ static void seq_run(uint32_t now)
             level_raw((step & 1) ? 0 : C.seq.l_orig, 0);
         else
             level_raw((step & 1) ? C.seq.l_orig : C.seq.l_dim, 0);
-        C.seq.t_next = now + ((step & 1) ? 200u : 200u);
+        C.seq.t_next = now + 200u;
     } else {
         level_raw(C.seq.l_final, C.seq.final_ms);
         C.seq.active = 0;
@@ -736,6 +769,7 @@ static void seq_run(uint32_t now)
 
 /* ================================================================== background */
 
+/* -99 for an NTC reading open or shorted: monitors() turns that into a fault */
 static float ntc_c(float v, float vdda)
 {
     if (v <= 0.01f || v >= vdda - 0.01f)
@@ -761,37 +795,51 @@ static void headroom_learn(void)
     if (C.comp_mask && led_pending_at(&C.led, i) < 0.05f)
         return;
     /* the channel carrying the current at its rail: short of headroom whatever the tap says */
-    float sh[NCH];
-    channels_split(&C.ch, i, sh);
     int m = 0;
-    for (int k = 1; k < NCH; k++)
-        if (sh[k] > sh[m])
-            m = k;
+    if (C.state == CTL_RAW)
+        m = C.raw_ch >= 0 && C.raw_ch < NCH ? C.raw_ch : 0;
+    else {
+        float sh[NCH];
+        channels_split(&C.ch, i, sh);
+        for (int k = 1; k < NCH; k++)
+            if (sh[k] > sh[m])
+                m = k;
+    }
     int at_rail = C.an.gmon[m] > 4.3f;
-    led_learn_step(&C.led, i, C.an.v_cath, at_rail, fade_rate(&C.fade));
+    float rate = fade_rate(&C.fade);
+    hw_tick_lock(1);                                   /* the tick reads the table: no half-written bins */
+    led_learn_step(&C.led, i, C.an.v_cath, at_rail, rate);
+    hw_tick_lock(0);
 }
 
 /* the tick asks, the background changes the model: it is the only writer */
 static void led_requests(void)
 {
+    if (!C.led_revert_req && !C.led_shift_req)
+        return;
+    hw_tick_lock(1);
+    /* a shift first: if a fault or turn-off came after it, the revert that follows takes back what it
+     * raised (a fall it found is a measurement, and stays) */
+    if (C.led_shift_req) {
+        led_shift_at(&C.led, C.led_shift_i, C.led_shift_dv);
+        C.led_shift_req = 0;
+    }
     if (C.led_revert_req) {
         C.led_revert_req = 0;
         led_revert(&C.led);
     }
-    if (C.led_shift_req) {
-        led_shift_at(&C.led, C.led_shift_i, C.led_shift_dv);
-        __asm volatile("" ::: "memory");
-        C.led_shift_req = 0;
-    }
+    hw_tick_lock(0);
 }
 
 static void monitors(uint32_t now)
 {
     /* temperatures and derating */
     float f = 1.0f;
-    int ot = 0;
+    int ot = 0, bad = 0;
     for (int n = 0; n < 4; n++) {
         C.temp[n] = ntc_c(C.an.ntc_v[n], C.an.vdda);
+        C.temp_ok[n] = C.temp[n] > -90.0f;
+        bad |= !C.temp_ok[n];
         if (C.temp[n] > NTC_DERATE_C[n]) {
             float x = 1.0f - 0.75f * (C.temp[n] - NTC_DERATE_C[n]) / (NTC_TRIP_C[n] - NTC_DERATE_C[n]);
             if (x < f)
@@ -801,7 +849,9 @@ static void monitors(uint32_t now)
             ot = 1;
     }
     C.derate = clampf(f, 0.25f, 1.0f);
-    if (ot)
+    /* an NTC open or shorted can't see the heat it is there for: treat it as too hot */
+    C.ntc_bad_ms = bad ? C.ntc_bad_ms + 1u : 0u;
+    if (ot || C.ntc_bad_ms > NTC_BAD_MS)
         request_fault(LFAULT_OVERTEMP);
     /* input undervoltage, 20 ms persistence */
     if (C.an.v_48 < V48_UV_V) {
@@ -829,6 +879,13 @@ static void monitors(uint32_t now)
             request_fault(LFAULT_SHORT);
     } else
         C.short_ms = 0;
+    /* backstop for a dead short, whose cathode clamps the tap: the comparator catches it in microseconds
+     * unless masked, and no mask lasts this long in normal running */
+    if (C.state == CTL_ON && C.i_applied > 1e-6f && C.an.v_cath >= CATH_TRIP_MAX_V) {
+        if (++C.high_ms > HIGH_TAP_MS)
+            request_fault(LFAULT_SHORT);
+    } else
+        C.high_ms = 0;
     /* DAC80504 read-back mismatches: more than 3 in a second is a fault */
     if (now - C.rb_window_ms >= 1000u) {
         C.rb_window_ms = now;
@@ -861,7 +918,7 @@ static void fault_policy(uint32_t now)
     case LFAULT_OVERTEMP: {
         clear = 1;
         for (int n = 0; n < 4; n++)
-            if (C.temp[n] > NTC_DERATE_C[n] - 10.0f)
+            if (!C.temp_ok[n] || C.temp[n] > NTC_DERATE_C[n] - 10.0f)
                 clear = 0;
         break;
     }
@@ -886,6 +943,20 @@ static void fault_policy(uint32_t now)
         post(CMD_RETRY, 0, 0, 0, 1.0f);
         C.t_fault_ms = now;
     }
+}
+
+/* the confirmed table goes to flash by itself: light off, at most once an hour, and only when it has
+ * moved from what flash holds */
+static void autosave(uint32_t now)
+{
+    if (C.save_pending || C.state != CTL_OFF || now - C.t_autosave_ms < AUTOSAVE_MS)
+        return;
+    for (int b = 0; b < LED_NBINS; b++)
+        if (fabsf(C.led.good[b] - C.p->vf_corr[b]) > AUTOSAVE_DV) {
+            C.save_pending = 1;
+            C.t_autosave_ms = now;
+            return;
+        }
 }
 
 static void deferred_save(void)
@@ -919,6 +990,7 @@ void control_background(void)
         headroom_learn();
     }
     seq_run(now);
+    autosave(now);
     deferred_save();
 }
 
@@ -927,21 +999,30 @@ void control_background(void)
 void control_apply_params(void)
 {
     params_t *p = C.p;
-    curve_defaults(&C.curve);
-    C.curve.i_min = clampf(p->i_tail_end, 0.5e-6f, 100e-6f);
-    C.curve.i_max = clampf(p->i_max, 0.1f, I_MAX_A);
-    C.curve.lux_i[0] = p->lux_i[0];
-    C.curve.lux_i[1] = p->lux_i[1];
-    C.curve.lux_v[0] = p->lux_v[0];
-    C.curve.lux_v[1] = p->lux_v[1];
-    C.curve.lux_ref = p->lux_ref;
+    /* build the new curve and calibration aside, then swap them in with the tick held off */
+    curve_t cv;
+    curve_defaults(&cv);
+    cv.i_min = clampf(p->i_tail_end, 0.5e-6f, 100e-6f);
+    cv.i_max = clampf(p->i_max, 0.1f, I_MAX_A);
+    cv.lux_i[0] = p->lux_i[0];
+    cv.lux_i[1] = p->lux_i[1];
+    cv.lux_v[0] = p->lux_v[0];
+    cv.lux_v[1] = p->lux_v[1];
+    cv.lux_ref = p->lux_ref;
+    float h_hi = clampf(p->h_hi, 0.5f, 2.0f);
+    float h_lo = clampf(p->h_lo, 0.5f, 2.0f);         /* 0.5 V: the settled window (0.3 V) stays clear of starving */
+    if (h_lo > h_hi)
+        h_lo = h_hi;
+    hw_tick_lock(1);
+    C.curve = cv;
     uint8_t armed[NCH];
     memcpy(armed, C.ch.armed, sizeof(armed));
     memcpy(C.ch.cal, p->cal, sizeof(C.ch.cal));
     channels_update_ka(&C.ch);
     memcpy(C.ch.armed, armed, sizeof(armed));
-    C.led.h_hi = clampf(p->h_hi, 0.5f, 2.0f);
-    C.led.h_lo = clampf(p->h_lo, 0.4f, 2.0f);
+    C.led.h_hi = h_hi;
+    C.led.h_lo = h_lo;
+    hw_tick_lock(0);
 }
 
 void control_init(params_t *p)
@@ -960,6 +1041,7 @@ void control_init(params_t *p)
     C.force_write = 1;
     C.last_ms = hw_millis();
     C.rb_window_ms = C.last_ms;
+    C.t_autosave_ms = C.last_ms - AUTOSAVE_MS;        /* the first one may come at once */
     hw_adc_read(&C.an);
 }
 

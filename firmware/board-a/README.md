@@ -28,7 +28,7 @@ cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
 cmake --build build
 ```
 
-That gives `build/board_a.elf`, `.bin` and `.hex`, about 61 KB of the 126 KB available depending on
+That gives `build/board_a.elf`, `.bin` and `.hex`, about 62 KB of the 126 KB available depending on
 the toolchain. The last
 2 KB page of flash holds the calibration and settings.
 

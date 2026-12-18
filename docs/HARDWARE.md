@@ -144,10 +144,12 @@ to 20 kHz, down to 5 µA, it now takes over 200 mV of V_out ripple to make 1% of
 modulation, against 6.5 mV without C_a.
 
 **Short.** PA1 is also COMP1's input, at a fixed 3.0 V from the internal DAC3; its interrupt
-engages all four gate clamps in about 1 µs, 50–100 µs in all with the tap's RC. The trip is masked
-only while the expected cathode voltage is above 2.6 V (V_out leading a turn-on) and for 3 ms
-after; a V_f reading under 15 V catches a short on the next ADC pass. A V_out stuck at its
-ceiling, which would put 16 W in the FET, trips it too.
+engages all four gate clamps in about 1 µs: 80–220 µs in all, because the tap's 1 MΩ / 1 nF has
+to carry the cathode up to 3.0 V (82 µs for a dead short at 38 V, 223 µs for a partial short
+leaving 15 V). The trip is masked only while the expected cathode voltage is above 2.6 V (V_out
+leading a change) and for 3 ms after. Two slower backstops run in firmware: a V_f reading under
+15 V for 20 ms catches a partial short, and the tap clamped high for 50 ms catches a dead short
+whatever the mask. A V_out stuck at its ceiling, which would put 16 W in the FET, trips it too.
 
 **Open LED.** The cathode stays near 0 V although V_out is at its ceiling or the learned
 correction is near its limit: firmware drops to the floor and reports it, at any level above

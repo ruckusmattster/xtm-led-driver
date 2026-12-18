@@ -9,7 +9,8 @@ The design is complete and checked. Nothing has been fabricated.
 - Both boards have generated netlists, BOMs, scripted KiCad 9 layouts, Gerbers and JLC placement
   files.
 - Both firmwares build and pass their tests, and CI runs all of it on every push.
-- Board A firmware is version 1.1 ([changelog](CHANGELOG.md)).
+- Board A firmware is version 1.2 ([changelog](CHANGELOG.md)), with the fixes from an independent
+  review in December 2026.
 - The next step is ordering boards.
 
 | Area | State |
@@ -18,7 +19,7 @@ The design is complete and checked. Nothing has been fabricated.
 | Schematics (as code) | Done. 0 ERC errors on both boards |
 | Part numbers and BOMs | Every numbered part checked against a distributor or maker page (29 Sep 2026). 22 part types are bought by description |
 | PCB layout | Done by script. 0 DRC errors, 0 unconnected. A KiCad 9 DRC run on 22 Oct 2026 showed only silkscreen warnings and schematic-parity notes (there is no KiCad schematic) |
-| Board A firmware 1.1 | Builds (61 KB of 126 KB). 97,194 + 85 + 108 host-test checks pass. **Never run on hardware** |
+| Board A firmware 1.2 | Builds (62 KB of 126 KB). 97,194 + 85 + 135 host-test checks pass. **Never run on hardware** |
 | Board B firmware | All four fixture configs validate. Unit, end-to-end and ESP32-S3 builds pass in CI |
 | Fabrication, assembly, bring-up, flicker tests | Not started |
 
@@ -31,8 +32,21 @@ The design is complete and checked. Nothing has been fabricated.
 - **Pre-order checklist.** Work through the build guide's
   [Appendix C](docs/BUILD_GUIDE.md#appendix-c-pre-order-checklist): footprints against
   datasheets, 1:1 prints with the tall parts laid on them, and mechanics.
-- **Independent review.** A review package was sent out in December 2026. Fold in any findings
-  before ordering.
+- **Hardware points from the December 2026 review**, to decide before ordering:
+  - **J1 and J2:** decided to keep one plug type with very obvious silkscreen. The layout script now
+    labels them `48 V IN` and `LED OUT` in large letters on both sides, with pin polarity on the
+    back. Their pin 1s stay opposite, so a swapped plug should do no harm. **Run the layout again**
+    (`layout/run_layout.bat`) to bring the Gerbers and previews up to date, and check the new
+    labels in the previews and DRC.
+  - **R12–R15** are now 0.1% thin film (Yageo RT0603 series). The 7.32k and 8.25k have no LCSC
+    listing, so JLC can't place them: hand-solder them or order them for JLC's global sourcing.
+    Check stock before ordering; the 7.32k's stock wasn't confirmed.
+  - **C60** is now C0G (KEMET C1206C223J1GECAUTO, about £0.40 each). Not stocked at LCSC either.
+  - **Q1's temperature in the closed fixture** is unmeasured. At full output in 45 °C air it would
+    reach the 95 °C derating point. Measure it at bring-up (build guide step 6, *Heat in the
+    fixture*) and add vents, a fan or an insulated heatsink if it runs over 90 °C.
+  - **Check D1's clamping voltage against the buck regulators' input rating** in their
+    datasheets.
 
 ## Known risks once built
 
@@ -45,12 +59,13 @@ The design is complete and checked. Nothing has been fabricated.
 
 ## Next steps
 
-1. Open both boards in KiCad 9 with the `.kicad_dru` rules loaded, and re-run DRC.
+1. Run the layout again (`layout/run_layout.bat`) for the new connector labels and part values,
+   then open both boards in KiCad 9 with the `.kicad_dru` rules loaded and re-run DRC.
 2. Work through the pre-order checklist.
 3. Order the PCBs. If JLC assembles them, check the rotations in its preview.
 4. Order the parts from `hardware/*/board_*-bom-*.csv`.
-5. Assemble and bring up Board A (build guide steps 1–6), then Board B. Then calibrate and run the
-   flicker tests.
+5. Assemble and bring up Board A (build guide steps 1–6, including the heat check in the closed
+   fixture), then Board B. Then calibrate and run the flicker tests.
 
 ## Working rules for this project
 

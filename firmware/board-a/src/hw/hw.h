@@ -14,6 +14,8 @@ void hw_delay_us(uint32_t us);
 void hw_iwdg_start(void);              /* ~50 ms watchdog */
 void hw_iwdg_kick(void);
 void hw_tick_start(uint32_t hz);       /* TIM6 periodic interrupt -> control_tick() */
+/* hold the tick off while the main loop changes something it reads (not nestable; keep it short) */
+void hw_tick_lock(int lock);
 uint32_t hw_reset_cause(void);         /* RCC_CSR reset flags, cleared after read */
 void hw_reboot(void);
 

@@ -13,7 +13,7 @@ Comment,Designator,Footprint,LCSC Part #,JLC class,Loading fee note
 10nF C0G,"C44,C45,C46,C47",C_0805_2012Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
 2.2nF C0G,"C52,C53,C54,C55",C_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
 1nF C0G,"C56,C57,C58,C59,C61",C_0603_1608Metric,,Basic (expected; pick the part in JLC's BOM tool),none (Economic PCBA)
-22nF 100V,C60,C_1206_3216Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
+22nF 100V C0G,C60,C_1206_3216Metric,,-,not placed by JLC
 SMBJ58A,D1,D_SMB,C157526,Extended,~$3 per unique part per order (Economic PCBA)
 SMBJ43A,D2,D_SMB,C315993,Extended,~$3 per unique part per order (Economic PCBA)
 BAV199,D3,SOT-23,C40919,Extended,~$3 per unique part per order (Economic PCBA)
@@ -36,9 +36,9 @@ NDT3055L,Q1,SOT-223-3_TabPin2,C274612,Extended,~$3 per unique part per order (Ec
 52.3k,R5,R_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
 22.1k,R7,R_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
 64.9k,R11,R_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
-200k,R12,R_0603_1608Metric,,Basic (expected; pick the part in JLC's BOM tool),none (Economic PCBA)
-7.32k,R13,R_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
-8.25k,"R14,R15",R_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
+200k 0.1%,R12,R_0603_1608Metric,C728585,Extended,~$3 per unique part per order (Economic PCBA)
+7.32k 0.1%,R13,R_0603_1608Metric,,-,not placed by JLC
+8.25k 0.1%,"R14,R15",R_0603_1608Metric,,-,not placed by JLC
 1M,"R17,R110",R_0603_1608Metric,C22935,Basic,none (Economic PCBA)
 82k,R18,R_0603_1608Metric,,Basic (expected; pick the part in JLC's BOM tool),none (Economic PCBA)
 22R,"R40,R41,R42,R43",R_0603_1608Metric,C23345,Basic,none (Economic PCBA)

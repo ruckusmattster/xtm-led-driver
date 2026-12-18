@@ -1,5 +1,5 @@
 (export (version "E")
-  (design (source "board_b.py") (date "2026-09-30") (tool "xtm-driver netlib"))
+  (design (source "board_b.py") (date "2026-12-18") (tool "xtm-driver netlib"))
   (components
     (comp (ref "J1")
       (value "2x5 box header")

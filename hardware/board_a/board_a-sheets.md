@@ -68,10 +68,10 @@ Notes:
 | L2 | 33uH | SRR1260-330M | `Inductor_SMD:L_Bourns_SRR1260` | 1: BUCK_SW; 2: VOUT |
 | R10 | 100k | 0603WAF1003T5E | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_EN; 2: GND |
 | R11 | 64.9k |  | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_RT; 2: GND |
-| R12 | 200k |  | `Resistor_SMD:R_0603_1608Metric` | 1: VOUT; 2: BUCK_FB |
-| R13 | 7.32k |  | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_FB; 2: GND |
-| R14 | 8.25k |  | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_FB; 2: INJ_MID |
-| R15 | 8.25k |  | `Resistor_SMD:R_0603_1608Metric` | 1: INJ_MID; 2: BUCK_DAC |
+| R12 | 200k 0.1% | RT0603BRD07200KL | `Resistor_SMD:R_0603_1608Metric` | 1: VOUT; 2: BUCK_FB |
+| R13 | 7.32k 0.1% | RT0603BRD077K32L | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_FB; 2: GND |
+| R14 | 8.25k 0.1% | RT0603BRD078K25L | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_FB; 2: INJ_MID |
+| R15 | 8.25k 0.1% | RT0603BRD078K25L | `Resistor_SMD:R_0603_1608Metric` | 1: INJ_MID; 2: BUCK_DAC |
 | R16 | 100k | 0603WAF1003T5E | `Resistor_SMD:R_0603_1608Metric` | 1: BUCK_PG; 2: +3V3 |
 | R17 | 1M | 0603WAF1004T5E | `Resistor_SMD:R_0603_1608Metric` | 1: VOUT; 2: VOUT_SENSE |
 | R18 | 82k |  | `Resistor_SMD:R_0603_1608Metric` | 1: VOUT_SENSE; 2: GND |
@@ -205,7 +205,7 @@ Notes:
 
 | Ref | Value | Part | Footprint | Pins (pin name: net) |
 | --- | --- | --- | --- | --- |
-| C60 | 22nF 100V |  | `Capacitor_SMD:C_1206_3216Metric` | 1: VOUT; 2: CATHODE |
+| C60 | 22nF 100V C0G | C1206C223J1GECAUTO | `Capacitor_SMD:C_1206_3216Metric` | 1: VOUT; 2: CATHODE |
 | C61 | 1nF C0G |  | `Capacitor_SMD:C_0603_1608Metric` | 1: CATH_TAP; 2: GND |
 | D3 | BAV199 | BAV199,215 | `Package_TO_SOT_SMD:SOT-23` | 1 A1: GND; 2 K2: +3V3; 3 K1/A2: CATH_TAP |
 | J2 | MSTBA 2,5/2-G-5,08 | 1757242 | `Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal` | 1: CATHODE; 2: VOUT |
