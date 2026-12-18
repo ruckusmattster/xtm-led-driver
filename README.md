@@ -13,6 +13,7 @@
 ![ESPHome](https://img.shields.io/badge/ESPHome-2026.9-18bcf2)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ready-41bdf5)
 
+[**Status**](STATUS.md) ·
 [**Build guide**](docs/BUILD_GUIDE.md) ·
 [**Design process**](docs/DESIGN_PROCESS.md) ·
 [Hardware](docs/HARDWARE.md) ·
