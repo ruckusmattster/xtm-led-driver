@@ -72,7 +72,7 @@ stands until Board B next changes the light.
 | --- | --- |
 | Both boards (power-up) | The light's saved state (`restore_mode: RESTORE_DEFAULT_OFF`) fades in over 1 s |
 | Board B, planned (OTA, restart button) | Board B asks Board A to hold for 30 s (120 s for OTA); the light doesn't change; Board B adopts Board A's level when it's back |
-| Board B, crash | Board A blinks twice and drops to the link-loss level (20%) after 1.5 s; Board B restores the previous level over 1 s when it's back |
+| Board B, crash | Board A blinks twice and drops to the link-loss level (20%, or stays put if already lower) after 1.5 s; Board B restores the previous level over 1 s when it's back |
 | Board A | Board B sends its level again over 1 s |
 
 **Status LED** (on Board B, dimmed to 30%, 25 kHz PWM):

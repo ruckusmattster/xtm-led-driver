@@ -26,12 +26,13 @@ def _standard_dirs():
     for var in ("XTM_FOOTPRINT_DIRS",):
         if os.environ.get(var):
             dirs += os.environ[var].split(os.pathsep)
-    for var in ("KICAD9_FOOTPRINT_DIR", "KICAD_FOOTPRINT_DIR"):
+    for var in ("KICAD10_FOOTPRINT_DIR", "KICAD9_FOOTPRINT_DIR", "KICAD_FOOTPRINT_DIR"):
         if os.environ.get(var):
             dirs.append(os.environ[var])
     if sys.platform.startswith("win"):
         pf = os.environ.get("ProgramFiles", r"C:\Program Files")
-        dirs.append(os.path.join(pf, "KiCad", "9.0", "share", "kicad", "footprints"))
+        for ver in ("10.0", "9.0"):              # KiCad 10 made the committed boards; 9 still works
+            dirs.append(os.path.join(pf, "KiCad", ver, "share", "kicad", "footprints"))
     elif sys.platform == "darwin":
         dirs.append("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
     else:
@@ -40,10 +41,10 @@ def _standard_dirs():
 
 
 def _pcm_dirs():
-    """KiCad 9's Plugin and Content Manager installs third-party footprints under Documents."""
+    """KiCad's Plugin and Content Manager installs third-party footprints under Documents."""
     home = os.path.expanduser("~")
-    cands = [os.path.join(home, "Documents", "KiCad", "9.0", "3rdparty", "footprints"),
-             os.path.join(home, ".local", "share", "kicad", "9.0", "3rdparty", "footprints")]
+    cands = [os.path.join(home, "Documents", "KiCad", ver, "3rdparty", "footprints") for ver in ("10.0", "9.0")]
+    cands += [os.path.join(home, ".local", "share", "kicad", ver, "3rdparty", "footprints") for ver in ("10.0", "9.0")]
     out = []
     for c in cands:
         if os.path.isdir(c):

@@ -26,8 +26,9 @@ def build():
     s = "A1"
     b.two("J1", "MSTBA2", "+48V_RAW", "GND", s, note="Pin 1 +48 V, pin 2 return. Mark polarity on the silkscreen")
     b.two("F1", "FUSE3A", "+48V_RAW", "+48V", s)
-    b.add("D1", "SMBJ58A", {"1": "+48V", "2": "GND"}, s,
-          note="Surge clamp; conducts on reverse polarity so F1 or the supply's hiccup takes over")
+    b.add("D1", "SMBJ51A", {"1": "+48V", "2": "GND"}, s,
+          note="Surge clamp (82.4 V max, under the bucks' 85 V); conducts on reverse polarity so F1 or the "
+               "supply's hiccup takes over. Keep the supply trimmed to 48 V")
     b.add("C1", "C_47U_100V", {"1": "+48V", "2": "GND"}, s)
     b.two("R1", "R_100K", "+48V", "V48_SENSE", s)
     b.two("R2", "R_6K2", "V48_SENSE", "GND", s)
@@ -202,8 +203,8 @@ def build():
     b.two("R124", "R_100", "A_OK_MCU", "A_OK", s)
     b.two("R125", "R_1K", "LED_STAT", "LED_STAT_A", s)
     b.add("D4", "LED_G", {"1": "GND", "2": "LED_STAT_A"}, s)
-    ntc_notes = {1: "at the ch1 FET (Q1) tab copper", 2: "between U2 and L2", 3: "between U3 and the LDOs",
-                 4: "in the precision section, between U6 and U7"}
+    ntc_notes = {1: "just below Q1, beside its tab copper and over the heat spreader", 2: "beside U2's body",
+                 3: "below U3", 4: "at the precision island's east edge"}
     for k in (1, 2, 3, 4):
         b.two(f"RT{k}", "NTC10K", f"NTC{k}", "GND", s, note=f"NTC{k} {ntc_notes[k]}")
         b.two(f"R{126 + k - 1}", "R_10K", "+3V3A", f"NTC{k}", s)

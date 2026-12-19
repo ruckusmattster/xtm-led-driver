@@ -138,9 +138,14 @@ CATALOG = {
     "BAV199": dict(value="BAV199", footprint=SOT23, symbol="Diode:BAV199", kind="D", mpn="BAV199,215",
                    manufacturer="Nexperia", lcsc="C40919", jlc="Extended", status="verified LCSC C40919 = BAV199,215",
                    desc="Low-leakage series diode pair, SOT-23", pins={"1": "A1", "2": "K2", "3": "K1/A2"}),
-    "SMBJ58A": dict(value="SMBJ58A", footprint="Diode_SMD:D_SMB", symbol="Diode:SMBJ58A", kind="D", mpn="SMBJ58A",
-                    manufacturer="Littelfuse", lcsc="C157526", jlc="Extended", status="verified LCSC (Phase 2)",
-                    desc="600 W TVS, 58 V standoff, unidirectional", pins={"1": "K", "2": "A"}),
+    # D1: 82.4 V clamp at 7.3 A stays under the LMR38020's 85 V absolute maximum on VIN (the SMBJ58A it
+    # replaces clamps at 93.6 V). 51 V standoff: the LRS-100-48 stays trimmed to 48 V, never above ~51 V
+    "SMBJ51A": dict(value="SMBJ51A", footprint="Diode_SMD:D_SMB", symbol="Diode:SMBJ51A", kind="D", mpn="SMBJ51A-HR",
+                    manufacturer="Littelfuse", lcsc="C1977356", jlc="Extended",
+                    status="LCSC C1977356 = Littelfuse SMBJ51A-HR (19 Dec 2026); stock not checked",
+                    desc="600 W TVS, 51 V standoff, 56.7 V min breakdown, 82.4 V clamp at 7.3 A, unidirectional",
+                    pins={"1": "K", "2": "A"},
+                    note="Plain Littelfuse SMBJ51A (Digi-Key 557398) is the same part; any SMBJ51A in DO-214AA fits"),
     "SMBJ43A": dict(value="SMBJ43A", footprint="Diode_SMD:D_SMB", symbol="Diode:SMBJ43A", kind="D", mpn="SMBJ43A",
                     manufacturer="Littelfuse", lcsc="C315993", jlc="Extended", status="verified LCSC (Phase 2)",
                     desc="600 W TVS, 43 V standoff, unidirectional", pins={"1": "K", "2": "A"}),

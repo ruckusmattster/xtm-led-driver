@@ -3,6 +3,43 @@
 Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 3**. Nothing
 has been fabricated yet.
 
+## Second review fixes (19 December 2026)
+
+From a full review of the circuit, both layouts, both firmwares and the docs. **Board A's layout
+must be re-run** to pick up the layout-script changes; `layout/out/board_a/` is from before them.
+
+Circuit (netlist and BOMs regenerated; 206 + 43 parts, 0 ERC errors):
+
+- **D1 is an SMBJ51A**, was SMBJ58A. The SMBJ58A clamps at up to 93.6 V at its rated pulse, above
+  the LMR38020's 85 V absolute maximum on VIN; the SMBJ51A clamps at 82.4 V. Its 51 V standoff
+  means the LRS-100-48 stays trimmed to 48 V (build guide, *The supply*). LCSC C1977356
+  (Littelfuse SMBJ51A-HR).
+
+Layout script (Board A):
+
+- **RT1 is placed by hand just below Q1**, 0.8 mm from the tab copper and over the L4 heat
+  spreader, with its own GND track and via. The autoplacer had put it 19 mm away at the board's
+  west edge, where the FET derating, the trip and the build guide's heat check would all have
+  read a cooler spot than Q1.
+- **RT2 is placed by hand beside U2's body**, was 10 mm away by the input capacitors. **RT3** is
+  autoplaced just below U3 instead of beside the LDOs. RT4 stays at the island's east edge.
+- **R12 and C29 sit with R13–R15 at U2's FB pin.** They had been placed by C24, which made the FB
+  node 23 mm long on two layers, partly under U2's SW pin; now VOUT is the long run, as LAYOUT.md
+  already said.
+- `run_layout.bat` and the footprint search look for KiCad 10 first, then 9.
+
+Firmware (Board A, version unchanged):
+
+- Compiler barriers in the UART ring buffers, so a byte's store can't be moved past the head
+  update. Builds at 61,684 B; host tests unchanged.
+
+Docs:
+
+- Link loss drops to 20% *or stays lower* (README, build guide, Board B README); Board B has 43
+  parts (HARDWARE.md, build guide); NTC positions, the +48V track widths into U2, Q2's temperature,
+  the flash-save pause in protection (FIRMWARE.md known limitations), a bring-up check of Board B's
+  green and blue LEDs, and STATUS.md's open items.
+
 ## Layouts regenerated on KiCad 10.0.7 (19 December 2026)
 
 Both boards were laid out again to pick up the December review changes below. No change to the

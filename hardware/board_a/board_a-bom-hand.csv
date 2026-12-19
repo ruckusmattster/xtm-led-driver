@@ -15,7 +15,7 @@ C44 C45 C46 C47,4,38,10nF C0G,10 nF 50 V C0G/NP0 0805,,,,,,C_0805_2012Metric,ste
 C52 C53 C54 C55,4,38,2.2nF C0G,2.2 nF 50 V C0G/NP0 0603,,,,,,C_0603_1608Metric,stencil,describe,
 C56 C57 C58 C59 C61,5,45,1nF C0G,1 nF 50 V C0G/NP0 0603,,,,,,C_0603_1608Metric,stencil,describe,"C0G, not X7R"
 C60,1,17,22nF 100V C0G,22 nF 100 V C0G 1206 (C_a across the LED; C0G keeps its value at 30 V),KEMET,C1206C223J1GECAUTO,,,,C_1206_3216Metric,stencil,"DigiKey UK showed 5,307 in stock (18 Dec 2026)","No LCSC stock found, so JLC can't place it. Any 22 nF 100 V C0G 1206 fits"
-D1,1,8,SMBJ58A,"600 W TVS, 58 V standoff, unidirectional",Littelfuse,SMBJ58A,,,C157526,D_SMB,stencil,verified LCSC (Phase 2),
+D1,1,8,SMBJ51A,"600 W TVS, 51 V standoff, 56.7 V min breakdown, 82.4 V clamp at 7.3 A, unidirectional",Littelfuse,SMBJ51A-HR,,,C1977356,D_SMB,stencil,LCSC C1977356 = Littelfuse SMBJ51A-HR (19 Dec 2026); stock not checked,Plain Littelfuse SMBJ51A (Digi-Key 557398) is the same part; any SMBJ51A in DO-214AA fits
 D2,1,8,SMBJ43A,"600 W TVS, 43 V standoff, unidirectional",Littelfuse,SMBJ43A,,,C315993,D_SMB,stencil,verified LCSC (Phase 2),
 D3,1,8,BAV199,"Low-leakage series diode pair, SOT-23",Nexperia,"BAV199,215",,,C40919,SOT-23,stencil,"verified LCSC C40919 = BAV199,215",
 D4,1,17,green,"Green LED 0603, Vf ~3.1 V",Hubei KENTO,KT-0603G,,,C12624,LED_0603_1608Metric,stencil,verified LCSC C12624,

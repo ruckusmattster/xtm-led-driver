@@ -32,13 +32,14 @@ KiCad 10**: KiCad 9 won't read files from a newer version.
   API difference KiCad 10 brought (a renamed zone-fill setting) is handled in `pcbkit.py`, so 9.0
   should still work but hasn't been re-run since. Nothing else from KiCad is needed: the scripts
   use its own Python and `kicad-cli`.
-- **Where KiCad is installed.** `run_layout.bat` looks in `%ProgramFiles%\KiCad\9.0\bin` unless
-  `KICAD_BIN` is set, and the footprint search looks under `...\KiCad\9.0\share\kicad\footprints`
-  unless `KICAD_FOOTPRINT_DIR` is set. With KiCad 10 in its default folder, set both first:
+- **Where KiCad is installed.** `run_layout.bat` looks in `%ProgramFiles%\KiCad\10.0\bin`, then
+  `...\9.0\bin`, unless `KICAD_BIN` is set; the footprint search looks under
+  `...\KiCad\10.0\share\kicad\footprints`, then 9.0's, unless `KICAD_FOOTPRINT_DIR` is set. For an
+  install somewhere else, set both first:
 
   ```bat
-  set "KICAD_BIN=%ProgramFiles%\KiCad\10.0\bin"
-  set "KICAD_FOOTPRINT_DIR=%ProgramFiles%\KiCad\10.0\share\kicad\footprints"
+  set "KICAD_BIN=D:\KiCad\10.0\bin"
+  set "KICAD_FOOTPRINT_DIR=D:\KiCad\10.0\share\kicad\footprints"
   ```
 - **A Java 21 runtime** for Freerouting. From a Command Prompt:
   `winget install EclipseAdoptium.Temurin.21.JRE` (or the Temurin 21 JRE installer from
