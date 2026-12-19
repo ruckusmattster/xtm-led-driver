@@ -3,7 +3,7 @@
 These scripts turn the two netlists in `design/` into finished KiCad boards and JLCPCB files,
 without anyone drawing the layout by hand. The boards in `out/` were last generated on
 19 December 2026 with **KiCad 10.0.7**: both finish with 0 DRC errors and 0 unconnected items
-(Board A has 38 DRC warnings and Board B 12, all about silkscreen or text size). For each board
+(Board A has 40 DRC warnings and Board B 12, all about silkscreen or text size). For each board
 the scripts:
 
 1. build the outline, mounting holes, slots and keep-outs, and place every part: the connectors,
@@ -64,7 +64,7 @@ run_layout.bat board_a --stage place    :: placement only, with a preview (a min
 run_layout.bat board_a --attempts 10    :: more routing attempts (each board tries 6 by default)
 ```
 
-Board B takes a minute or two and Board A 5 to 30 (the December run took 85 s and 520 s), most of
+Board B takes a minute or two and Board A 5 to 30 (the last runs took 85 s and 1242 s), most of
 it in Freerouting, which opens its own window while it works and closes it when it's done: leave
 it alone. The same command in KiCad's own command prompt (Start menu) is
 `python make_board.py board_a`.
