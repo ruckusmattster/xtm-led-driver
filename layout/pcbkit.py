@@ -514,7 +514,8 @@ class Layout:
         self._poly(z, pts)
         z.SetDoNotAllowTracks(tracks)
         z.SetDoNotAllowVias(vias)
-        z.SetDoNotAllowCopperPour(pour)
+                # KiCad 10 renamed SetDoNotAllowCopperPour to SetDoNotAllowZoneFills
+        (z.SetDoNotAllowZoneFills if hasattr(z, "SetDoNotAllowZoneFills") else z.SetDoNotAllowCopperPour)(pour)
         z.SetDoNotAllowPads(pads)
         z.SetDoNotAllowFootprints(footprints)
         if name:
