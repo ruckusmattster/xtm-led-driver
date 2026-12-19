@@ -1,21 +1,28 @@
-board_a: stage all, KiCad 10.0.7, 2026-12-19 00:51
-placed 206 parts in 126 s
-  92 fan-out vias on GND
+board_a: stage all, KiCad 10.0.7, 2026-12-19 12:21
+placed 206 parts in 122 s
+  91 fan-out vias on GND
 routing with Freerouting (attempt 1 of 6, up to 1800 s) ...
-  routed at 409 s: 8 stubs removed, 1 connections open, 0 clearance errors, 0 plane pads without a via
-  cleared 43 segments within 2 mm of the open ends and 0 of MCU_MOSI for another attempt
+  routed at 733 s: 6 stubs removed, 2 connections open, 0 clearance errors, 0 plane pads without a via
+  cleared 32 segments within 2 mm of the open ends and 14 of CATH_TAP for another attempt
 routing with Freerouting (attempt 2 of 6, up to 1800 s) ...
-  routed at 477 s: 19 stubs removed, 0 connections open, 0 clearance errors, 0 plane pads without a via
-  204 stitching vias on GND
-  references: 104 on the silkscreen, 70 on the fab layer only (no room)
-  13 vias added to pour fragments
-  removed 0 dangling stub(s) and 1 stitching via(s) no pour reached
-violations: 38  unconnected: 0
+  routed at 789 s: 39 stubs removed, 2 connections open, 0 clearance errors, 0 plane pads without a via
+  cleared 65 segments within 3 mm of the open ends and 7 of BUCK_DAC, SPARE_PA5 for another attempt
+routing with Freerouting (attempt 3 of 6, up to 1800 s) ...
+  routed at 1108 s: 27 stubs removed, 2 connections open, 0 clearance errors, 0 plane pads without a via
+  cleared 165 segments within 4 mm of the open ends and 5 of BUCK_DAC, V48_SENSE for another attempt
+routing with Freerouting (attempt 4 of 6, up to 1800 s) ...
+  routed at 1197 s: 25 stubs removed, 0 connections open, 0 clearance errors, 0 plane pads without a via
+  187 stitching vias on GND
+  references: 102 on the silkscreen, 72 on the fab layer only (no room)
+  21 vias added to pour fragments
+  removed 3 dangling stub(s) and 1 stitching via(s) no pour reached
+violations: 40  unconnected: 0
   warning  silk_edge_clearance          10
-  warning  silk_over_copper             4
-  warning  silk_overlap                 24
+  warning  silk_over_copper             5
+  warning  silk_overlap                 25
+  note: no room for a GND via at RT1.2
   preview C:\Projects\xtm-led-driver\layout\out\board_a\board_a-1-FCu_FSilkS.svg
   preview C:\Projects\xtm-led-driver\layout\out\board_a\board_a-2-BCu_BSilkS.svg
   preview C:\Projects\xtm-led-driver\layout\out\board_a\board_a-3-In2Cu_EdgeCuts.svg
   fabrication files: C:\Projects\xtm-led-driver\layout\out\board_a\board_a-gerbers.zip; CPL C:\Projects\xtm-led-driver\layout\out\board_a\board_a-cpl-jlc.csv
-done in 520 s: 0 DRC errors, 0 unconnected
+done in 1242 s: 0 DRC errors, 0 unconnected

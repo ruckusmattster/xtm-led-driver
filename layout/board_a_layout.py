@@ -171,7 +171,10 @@ def build(out_dir=None):
     A(["D2"], Rect(56.5, 36.0, 70.0, 47.0), anchor_pad={"D2": ("C24", "1")})
     # the whole feedback network at U2's FB pin, R12 included, so the FB node stays a few mm long and
     # the long run is VOUT to R12's top (TI's layout guidance); C29 is R12's feed-forward footprint
-    A(["R13", "R12", "C29", "R14", "C30", "R15"], Rect(44.8, 38.0, 51.0, 47.0), near=("U2", "5"))
+    A(["R13", "R12", "C29", "R14"], Rect(44.8, 36.0, 51.0, 47.0), near=("U2", "5"))
+    # R15 and C30 sit on the injection node (47 nF to ground, a slow node): beside R14's INJ_MID end,
+    # with more room, before R10/R11/R16 take the space above
+    A(["C30", "R15"], Rect(44.8, 29.0, 51.0, 47.0), near=("R14", "2"))
     A(["R17", "TP5"], Rect(56.0, 29.0, 70.6, 47.0), near=("C24", "1"))
     A(["R10", "R11", "R16"], Rect(44.8, 29.0, 62.0, 38.0), near=("U2", "2"))
     A(["TP10"], buck, near=("R15", "2"))

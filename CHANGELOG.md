@@ -3,10 +3,24 @@
 Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 3**. Nothing
 has been fabricated yet.
 
+## Board A layout regenerated after the second review (19 December 2026)
+
+`layout/out/board_a/` now includes the second review's layout-script changes and D1's new value.
+KiCad 10.0.7, 206 parts, 1242 s: 0 DRC errors, 0 unconnected, 40 warnings (all silkscreen).
+
+- The first run stopped at placement: with R12 and C29 added, R15 and C30 didn't fit in the
+  feedback region, so they got their own, larger region.
+- RT1 at (24.0, 56.6), 5.6 mm from Q1's centre (was 19 mm, off the tab copper), GND via at
+  (19.4, 56.6). Its NTC1 track is 72 mm, mostly on L3 with 5 vias; acceptable for a slow,
+  filtered node.
+- RT2 3.7 mm from U2 (was 10.6 mm); RT3 just below U3 (was beside the LDOs).
+- BUCK_FB is 8.9 mm on L1 with no vias (was 23.5 mm on L1 and L4, 2 vias, partly under SW).
+- D1 is SMBJ51A in the board file and the CPL.
+
 ## Second review fixes (19 December 2026)
 
-From a full review of the circuit, both layouts, both firmwares and the docs. **Board A's layout
-must be re-run** to pick up the layout-script changes; `layout/out/board_a/` is from before them.
+From a full review of the circuit, both layouts, both firmwares and the docs. Board A's layout
+was regenerated afterwards (next entry up).
 
 Circuit (netlist and BOMs regenerated; 206 + 43 parts, 0 ERC errors):
 
