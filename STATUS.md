@@ -13,28 +13,27 @@ The design is complete and checked. Nothing has been fabricated.
 - Board A firmware is version 1.2 ([changelog](CHANGELOG.md)), with the fixes from an independent
   review in December 2026.
 - A second review on 19 December 2026 moved Board A's NTCs and buck feedback parts in the layout
-  script and changed D1 to an SMBJ51A. **Board A's files in `layout/out/` predate those changes**:
-  re-run its layout before ordering (first open item below).
-- The next step is that re-run and the pre-order review, then ordering boards.
+  script and changed D1 to an SMBJ51A. Board A's layout was then regenerated with those changes,
+  so `layout/out/` is current for both boards.
+- The next step is a look over Board A in KiCad 10 and the pre-order review, then ordering boards.
 
 | Area | State |
 | --- | --- |
 | Circuit design and calculations | Done. `design/calc.py` asserts its limits |
 | Schematics (as code) | Done. 0 ERC errors on both boards |
 | Part numbers and BOMs | Every numbered part checked against a distributor or maker page (29 Sep 2026). 18 part types are bought by description |
-| PCB layout | Board A needs one re-run for the 19 Dec layout-script changes (RT1, RT2, RT3, R12/C29); Board B is current. Otherwise done by script and current with the December review changes. Regenerated 19 Dec on KiCad 10.0.7: 0 DRC errors and 0 unconnected on both (38 and 12 warnings, silkscreen and text size). The KiCad files are in KiCad 10 format |
+| PCB layout | Done by script and current with both December reviews. Regenerated on KiCad 10.0.7 (Board A again after the second review): 0 DRC errors and 0 unconnected on both (40 and 12 warnings, silkscreen and text size). The KiCad files are in KiCad 10 format |
 | Board A firmware 1.2 | Builds (62 KB of 126 KB). 97,194 + 85 + 135 host-test checks pass. **Never run on hardware** |
 | Board B firmware | All four fixture configs validate. Unit tests, the end-to-end test and the ESP32-S3 build pass in CI (last green run 19 Dec) |
 | Fabrication, assembly, bring-up, flicker tests | Not started |
 
 ## Open items before ordering
 
-- **Re-run Board A's layout** (`layout\run_layout.bat board_a`, KiCad 10 and Java 21). The 19 Dec
-  review changed `layout/board_a_layout.py`: RT1 is placed by hand just below Q1 (it had landed
-  19 mm away, off the tab copper), RT2 beside U2, RT3 just below U3, and R12/C29 join the rest of
-  the feedback network at U2's FB pin so the FB node is short. Check for 0 DRC errors and 0
-  unconnected, that RT1 sits below Q1 with its GND via at x 19.4, and that BUCK_FB is now a few
-  millimetres long. D1's new value reaches the board file and the CPL on the same run.
+- **Look over Board A's regenerated layout in KiCad 10.** It was re-run after the second review
+  (0 DRC errors, 0 unconnected, 40 silkscreen warnings). RT1 is at (24.0, 56.6), 5.6 mm from Q1's
+  centre, with its GND via at (19.4, 56.6); RT2 is 3.7 mm from U2; RT3 just below U3; BUCK_FB is
+  8.9 mm on L1 with no vias; D1 is SMBJ51A in the board and CPL. Check RT1's NTC1 track (72 mm,
+  mostly on L3, 5 vias: long, but a slow, filtered node) and that the silkscreen is clear of pads.
 - **JLC placement rotations.** HSOP-8, QFN-48, SOD-123, SMB and the ESP32-S3-Zero sockets are
   unconfirmed. SOT-23 was corrected to +180° in firmware 1.1's commit. Check every part in JLC's
   placement preview before paying.
@@ -84,9 +83,9 @@ The design is complete and checked. Nothing has been fabricated.
 
 ## Next steps
 
-1. Re-run Board A's layout, then open both boards in KiCad 10 with the `.kicad_dru` rules
-   loaded, re-run DRC and look over the new connector labels, RT1 below Q1, the short FB node and
-   Board B's rev 3 placement.
+1. Open both boards in KiCad 10 with the `.kicad_dru` rules loaded, re-run DRC and look over the
+   new connector labels, RT1 below Q1 and its NTC1 track, the short FB node and Board B's rev 3
+   placement.
 2. Work through the pre-order checklist.
 3. Order the PCBs. If JLC assembles them, check the rotations in its preview.
 4. Order the parts from `hardware/*/board_*-bom-*.csv`.
