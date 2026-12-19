@@ -127,7 +127,7 @@ about 13% more light, from 5 µA at the bottom to 1.4 A at the top.
 | Does | 48 V in, tracking buck, four sinks, protection, fades, calibration | Wi-Fi and Home Assistant, knob, sync, status LED |
 | Key parts | STM32G431CBU6, DAC80504, OPA4388, 2 × LMR38020, NDT3055L, WSK2512 | Waveshare ESP32-S3-Zero-M on sockets, Bourns PEC11R encoder |
 | Silkscreen | rev 1 | rev 3 |
-| Layout result | 0 DRC errors, 0 unconnected (38 warnings, all silkscreen) | 0 DRC errors, 0 unconnected (12 warnings: silkscreen and text size) |
+| Layout result | 0 DRC errors, 0 unconnected (40 warnings, all silkscreen) | 0 DRC errors, 0 unconnected (12 warnings: silkscreen and text size) |
 
 Renders are bare boards from KiCad (no 3D models for the parts), made from the first layout
 (30 September). Board A's connector labels and part values and Board B's rev 3 placement have
