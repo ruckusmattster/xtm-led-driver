@@ -7,17 +7,20 @@
 
 <img src="docs/images/hero.png" alt="3D renders of Board A, the driver, and Board B, the controller" width="880">
 
+[![CI](https://github.com/ruckusmattster/xtm-led-driver/actions/workflows/ci.yml/badge.svg)](https://github.com/ruckusmattster/xtm-led-driver/actions/workflows/ci.yml)
 ![Status: designed, not yet built](https://img.shields.io/badge/status-designed%2C%20not%20yet%20built-e8a33d)
-![KiCad 9](https://img.shields.io/badge/KiCad-9.0-314cb0)
+![KiCad 10](https://img.shields.io/badge/KiCad-10.0-314cb0)
 ![STM32G431](https://img.shields.io/badge/MCU-STM32G431-03234b)
 ![ESPHome](https://img.shields.io/badge/ESPHome-2026.9-18bcf2)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ready-41bdf5)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [**Status**](STATUS.md) ·
 [**Build guide**](docs/BUILD_GUIDE.md) ·
 [**Design process**](docs/DESIGN_PROCESS.md) ·
 [Hardware](docs/HARDWARE.md) ·
 [Firmware](docs/FIRMWARE.md) ·
+[Changelog](CHANGELOG.md) ·
 [Design record](docs/design-record/)
 
 </div>
@@ -33,9 +36,13 @@ fixture is a normal dimmable light in Home Assistant with a knob on the back and
 that makes the others follow it.
 
 Everything is here: the schematics (as code), the design calculations and simulations, scripted
-KiCad 9 layouts that come out DRC-clean, Gerbers and placement files, BOMs with verified part
-numbers, firmware for both boards with its tests, and the procedures to bring it up, calibrate
-it and prove it doesn't flicker.
+KiCad layouts that come out DRC-clean, Gerbers and placement files, BOMs with verified part
+numbers, firmware for both boards with its tests (all run in CI), and the procedures to bring it
+up, calibrate it and prove it doesn't flicker.
+
+> **Not built yet.** The design is complete and checked, but no board has been fabricated and the
+> firmware has never run on hardware. Every figure below is a design value or a simulation result.
+> [STATUS.md](STATUS.md) lists what's open before the first order.
 
 ## Highlights
 
@@ -59,7 +66,8 @@ it and prove it doesn't flicker.
   ESP-NOW with authenticated packets. Every fixture also works completely on its own.
 - **Layout by script.** Python scripts place every part, draw the critical copper by hand-coded
   rules, route the rest with Freerouting, pour and stitch ground, run DRC and export JLCPCB files.
-  Both boards come out with 0 errors and 0 unconnected items.
+  Both boards come out of KiCad 10.0.7 with 0 DRC errors and 0 unconnected items (only
+  silkscreen and text-size warnings remain).
 
 ## How it works
 
@@ -118,10 +126,14 @@ about 13% more light, from 5 µA at the bottom to 1.4 A at the top.
 | Parts | 206 on 96 nets | 43 on 32 nets |
 | Does | 48 V in, tracking buck, four sinks, protection, fades, calibration | Wi-Fi and Home Assistant, knob, sync, status LED |
 | Key parts | STM32G431CBU6, DAC80504, OPA4388, 2 × LMR38020, NDT3055L, WSK2512 | Waveshare ESP32-S3-Zero-M on sockets, Bourns PEC11R encoder |
-| Layout result | 0 DRC errors, 0 unconnected | 0 DRC errors, 0 unconnected |
+| Silkscreen | rev 1 | rev 3 |
+| Layout result | 0 DRC errors, 0 unconnected (38 warnings, all silkscreen) | 0 DRC errors, 0 unconnected (12 warnings: silkscreen and text size) |
 
-Renders are bare boards from KiCad (no 3D models for the parts). The ESP32-S3-Zero plugs into
-two sockets on Board B's back, so it can be pulled out and flashed over its own USB-C.
+Renders are bare boards from KiCad (no 3D models for the parts), made from the first layout
+(30 September). Board A's connector labels and part values and Board B's rev 3 placement have
+changed since; see the [changelog](CHANGELOG.md), and open `layout/out/` for the current boards.
+The ESP32-S3-Zero plugs into two sockets on Board B's back, so it can be pulled out and flashed
+over its own USB-C.
 
 ## Specifications
 
@@ -148,14 +160,18 @@ been measured on hardware yet.
 | Stage | State |
 | --- | --- |
 | ✅ Circuit design, calculations, crossover simulation | Done; `design/calc.py` asserts the limits that matter |
-| ✅ Schematics (as code) with connectivity check | Done; 0 ERC errors on both boards |
-| ✅ Part numbers | Every numbered part checked against a distributor or manufacturer page (29 Sep 2026) |
-| ✅ PCB layout | Done by script; both boards 0 DRC errors, 0 unconnected |
+| ✅ Schematics (as code) with connectivity check | Done; 0 ERC errors on both boards (206 + 43 parts) |
+| ✅ Part numbers | Every numbered part checked against a distributor or manufacturer page (29 Sep 2026); 18 part types are bought by description |
+| ✅ PCB layout | Both boards regenerated on 19 Dec 2026 (KiCad 10.0.7) with the December review changes: 0 DRC errors, 0 unconnected |
 | ✅ Board A firmware 1.2 | Builds (about 62 KB of 126 KB); host tests pass: 97,194 checks on the core, 85 on the link code, 135 on the controller against a simulated board |
-| ✅ Board B firmware | ESPHome config validates; 89 unit checks and a 43-check end-to-end test on ESPHome's Linux build pass |
-| ⏳ ESP32-S3 build | Not yet run; the CI workflow in `.github/workflows/` runs it on every push |
+| ✅ Board B firmware | ESPHome 2026.9.0 compiles the ESP32-S3 image in CI; 89 unit checks and a 43-check end-to-end test on ESPHome's Linux build pass |
+| ⏳ Pre-order checks | JLC placement rotations, a 1:1 print of each board, and a few hardware points; see [STATUS.md](STATUS.md#open-items-before-ordering) |
 | ⏳ Fabrication, assembly, bring-up, flicker measurements | Not started |
 | ⚠️ Not yet on hardware | Board A's start-up probe and learned V_f table are tested only against a simulated board; see [known limitations](docs/FIRMWARE.md#known-limitations) |
+
+[CI](.github/workflows/ci.yml) runs on every push: it regenerates `hardware/` and fails if it
+differs from what's committed, runs the design calculations, builds Board A with the Arm
+toolchain, runs all the host tests, and compiles Board B's ESP32-S3 image.
 
 If you build one before I do, I'd love to hear how it went.
 
@@ -163,6 +179,10 @@ If you build one before I do, I'd love to hear how it went.
 
 ```text
 xtm-led-driver/
+├── STATUS.md               where the project stands, open items, next steps
+├── CHANGELOG.md            every design revision, newest first
+├── LICENSE                 MIT
+├── .github/workflows/      CI: design checks, both firmwares, all tests
 ├── design/                 schematics as code, calculations, simulation
 │   ├── board_a.py          every Board A part and pin-to-net connection
 │   ├── board_b.py          the same for Board B
@@ -175,17 +195,18 @@ xtm-led-driver/
 ├── hardware/               generated from design/: per board, sheet tables, netlist, BOMs
 │   ├── board_a/  board_b/
 │   ├── board_a.kicad_dru   custom DRC rules (48 V spacing, precision-island clearance)
+│   ├── board_b.kicad_dru   Board B's rules (48 V spacing, mounting-hole clearance)
 │   └── LAYOUT.md           the layout rules the scripts follow and you review against
-├── layout/                 scripted KiCad 9 layout + Freerouting
-│   ├── run_layout.bat      Windows launcher (double-click)
+├── layout/                 scripted KiCad layout + Freerouting
+│   ├── run_layout.bat      Windows launcher (double-click; set KICAD_BIN for KiCad 10)
 │   ├── make_board.py       stages: place, route, pour, stitch, DRC, export
 │   ├── board_a_layout.py   Board A placement, hand-drawn copper, pours, rules
 │   ├── board_b_layout.py   Board B the same
 │   ├── lib/XTM.pretty/     this project's ESP32-S3-Zero socket footprint
-│   └── out/                the finished boards: KiCad projects, Gerbers, CPL, DRC reports
+│   └── out/                the finished boards (KiCad 10 files): projects, Gerbers, CPL, DRC reports, SVG previews
 ├── firmware/
-│   ├── board-a/            STM32G431 firmware in C (CMake), host tests, calibrate.py, flicker.py
-│   └── board-b/            ESPHome configs + the xtm_driver external component, tests
+│   ├── board-a/            STM32G431 firmware 1.2 in C (CMake), host tests, calibrate.py, flicker.py
+│   └── board-b/            ESPHome configs (xtm-1 … xtm-4) + the xtm_driver external component, tests
 └── docs/
     ├── BUILD_GUIDE.md      how to use these files and build the whole thing
     ├── DESIGN_PROCESS.md   how the design got here, and why
@@ -196,7 +217,8 @@ xtm-led-driver/
 
 ## Quick start
 
-**Just want the boards?** The finished layouts are in [`layout/out/`](layout/out/): upload
+**Just want the boards?** The finished layouts are in [`layout/out/`](layout/out/) (saved by
+KiCad 10.0.7, so open them in KiCad 10): upload
 `board_a-gerbers.zip` and `board_b-gerbers.zip` to JLCPCB with the settings in
 [the build guide](docs/BUILD_GUIDE.md#6-order-the-pcbs-and-stencils), and order parts from the
 hand-assembly BOMs in [`hardware/`](hardware/). Read [section 5](docs/BUILD_GUIDE.md#5-review-before-ordering)
@@ -208,8 +230,8 @@ first.
 python3 design/build.py            # regenerate netlists and BOMs, run the connectivity check
 python3 design/calc.py             # every design number (needs numpy, and gcc for the simulation)
 make -C firmware/board-a/tests     # Board A host tests
-make -C firmware/board-b/tests     # Board B unit tests
-layout\run_layout.bat              # both layouts, on Windows with KiCad 9 and Java 21
+make -C firmware/board-b/tests     # Board B unit tests (needs the protocol files to match Board A's)
+layout\run_layout.bat              # both layouts, on Windows with KiCad and Java 21 (see layout/README.md)
 ```
 
 **Building the firmware?**
@@ -230,11 +252,15 @@ calibrated, flicker-tested fixture.
 
 | Document | What's in it |
 | --- | --- |
+| [Status](STATUS.md) | What's done, what's open before ordering, known risks, next steps |
+| [Changelog](CHANGELOG.md) | Every revision of the design and firmware, newest first |
 | [Build guide](docs/BUILD_GUIDE.md) | Every step to make one yourself: tools, files, ordering, assembly, flashing, bring-up, calibration, flicker testing, use, troubleshooting, pinouts |
 | [Design process](docs/DESIGN_PROCESS.md) | From a 0–10 V dimmer idea to this: the requirements, the reviews, the decisions and what changed them |
 | [Hardware reference](docs/HARDWARE.md) | Both boards block by block, with values and the reasoning behind them |
 | [Firmware reference](docs/FIRMWARE.md) | Board A's control loop, the link protocol, the ESPHome component |
 | [Layout scripts](layout/README.md) | Running and changing the automated layout |
+| [Board A firmware](firmware/board-a/README.md) | Building, flashing, the calibration console |
+| [Board B firmware](firmware/board-b/README.md) | ESPHome setup, knob and status LED, restarts, group sync, tests |
 | [Layout rules](hardware/LAYOUT.md) | Stackup, floorplan, power and sense routing, clearances |
 | [Design record](docs/design-record/) | The Phase 1 review and the Phase 2 detailed design, complete, as written |
 
@@ -271,5 +297,5 @@ Never plug or unplug the LED while the output is on.
 
 ## License
 
-Not chosen yet. Until a `LICENSE` file is added, the default applies: all rights reserved,
-except the third-party files under their own licences.
+[MIT](LICENSE). The third-party files under `firmware/board-a/third_party/` keep their own
+licences.

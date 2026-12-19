@@ -3,11 +3,26 @@
 Design revisions, newest first. Board A's silkscreen says **rev 1**, Board B's **rev 3**. Nothing
 has been fabricated yet.
 
+## Layouts regenerated on KiCad 10.0.7 (19 December 2026)
+
+Both boards were laid out again to pick up the December review changes below. No change to the
+netlists, BOMs or firmware.
+
+- **`layout/out/` is current**: Board A (206 parts, 520 s) and Board B (43 parts, 85 s) both end
+  with 0 DRC errors and 0 unconnected. Remaining DRC warnings are silkscreen (Board A: 38) and
+  silkscreen and text height (Board B: 12).
+- **The KiCad files are now in KiCad 10 format**, so KiCad 9 can't open them. The scripts handle
+  KiCad 10's renamed rule-area setting (`SetDoNotAllowZoneFills`) and still fall back to the old
+  name.
+- **Previews are SVG**: the earlier PNGs are gone, and `render()` writes PNG next to them only
+  when `rsvg-convert` is on the PATH.
+- `docs/images/` (the README's board renders) were not regenerated and show the September layout.
+
 ## Board B rev 3: fixes from the Board B layout review (18 December 2026)
 
 From an outside review of Board B's layout, each point checked against the board file first.
-**The layout outputs in `layout/out/board_b/` are still rev 2 until the layout is run again**
-(`layout/run_layout.bat board_b`).
+The layout outputs in `layout/out/board_b/` were rev 2 until the layout was regenerated on
+19 December.
 
 Circuit (netlist and BOMs regenerated; 43 parts, 0 ERC errors):
 
@@ -47,8 +62,8 @@ fab layer only where there's no room.
 - **C60** is C0G, which keeps its 22 nF at 30 V.
 - **J1 and J2** keep one plug type, with large `48 V IN` / `LED OUT` labels on both sides of the
   board and pin polarity on the back. Their opposite pin 1s stay, so a swapped plug should do no harm.
-  The layout script carries the labels; the committed Gerbers and previews catch up when the
-  layout is run again.
+  The layout script carries the labels, and the Gerbers and previews were regenerated on
+  19 December.
 - Bring-up step 6 adds a heat check in the closed fixture.
 
 ## Board A firmware 1.2: external review (18 December 2026)

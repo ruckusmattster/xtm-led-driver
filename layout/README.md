@@ -1,7 +1,10 @@
 # Board layout scripts
 
-These scripts turn the two netlists in `design/` into finished KiCad 9 boards and JLCPCB files,
-without anyone drawing the layout by hand. For each board they:
+These scripts turn the two netlists in `design/` into finished KiCad boards and JLCPCB files,
+without anyone drawing the layout by hand. The boards in `out/` were last generated on
+19 December 2026 with **KiCad 10.0.7**: both finish with 0 DRC errors and 0 unconnected items
+(Board A has 38 DRC warnings and Board B 12, all about silkscreen or text size). For each board
+the scripts:
 
 1. build the outline, mounting holes, slots and keep-outs, and place every part: the connectors,
    ICs and power parts at fixed coordinates, the small parts next to the pins they serve;
@@ -19,11 +22,24 @@ without anyone drawing the layout by hand. For each board they:
 6. export Gerbers, drill files and a JLCPCB placement file, and preview images.
 
 The result is a normal KiCad project you open, inspect and adjust like one you drew yourself.
+The committed `.kicad_pcb` and `.kicad_pro` files were saved by KiCad 10, so **open them in
+KiCad 10**: KiCad 9 won't read files from a newer version.
 
 ## What you need
 
-- **KiCad 9.0** (any 9.0.x) from https://www.kicad.org/download/windows/ , installed to its default
-  folder. Nothing else from KiCad: the scripts use its own Python and `kicad-cli`.
+- **KiCad 10.0** from https://www.kicad.org/download/windows/ , which is what generated the
+  committed boards. The scripts were written against KiCad 9 and ran there in September; the one
+  API difference KiCad 10 brought (a renamed zone-fill setting) is handled in `pcbkit.py`, so 9.0
+  should still work but hasn't been re-run since. Nothing else from KiCad is needed: the scripts
+  use its own Python and `kicad-cli`.
+- **Where KiCad is installed.** `run_layout.bat` looks in `%ProgramFiles%\KiCad\9.0\bin` unless
+  `KICAD_BIN` is set, and the footprint search looks under `...\KiCad\9.0\share\kicad\footprints`
+  unless `KICAD_FOOTPRINT_DIR` is set. With KiCad 10 in its default folder, set both first:
+
+  ```bat
+  set "KICAD_BIN=%ProgramFiles%\KiCad\10.0\bin"
+  set "KICAD_FOOTPRINT_DIR=%ProgramFiles%\KiCad\10.0\share\kicad\footprints"
+  ```
 - **A Java 21 runtime** for Freerouting. From a Command Prompt:
   `winget install EclipseAdoptium.Temurin.21.JRE` (or the Temurin 21 JRE installer from
   https://adoptium.net with "Add to PATH" ticked). Open a new Command Prompt afterwards.
@@ -47,9 +63,10 @@ run_layout.bat board_a --stage place    :: placement only, with a preview (a min
 run_layout.bat board_a --attempts 10    :: more routing attempts (each board tries 6 by default)
 ```
 
-Board B takes a few minutes and Board A 5 to 30, most of it in Freerouting, which opens its own
-window while it works and closes it when it's done: leave it alone. The same command in the
-"KiCad 9.0 Command Prompt" (Start menu) is `python make_board.py board_a`.
+Board B takes a minute or two and Board A 5 to 30 (the December run took 85 s and 520 s), most of
+it in Freerouting, which opens its own window while it works and closes it when it's done: leave
+it alone. The same command in KiCad's own command prompt (Start menu) is
+`python make_board.py board_a`.
 
 Each run writes `out\board_a\` (or `board_b`):
 
@@ -59,9 +76,9 @@ Each run writes `out\board_a\` (or `board_b`):
 | `board_a-gerbers.zip` | Gerbers and drill files for JLCPCB, ready to upload |
 | `board_a-cpl-jlc.csv` | Placement file in JLCPCB's format (`board_a-pos.csv` is KiCad's own) |
 | `board_a_drc.json` | The final DRC report |
-| `board_a-1-FCu_FSilkS.png` and the others | Preview images of each copper layer (SVG if no PNG converter) |
+| `board_a-1-FCu_FSilkS.svg` and the others | Preview images of each copper layer: SVG, or PNG too if `rsvg-convert` is on the PATH (the committed ones are SVG) |
 | `board_a_run.log` | What happened, with the DRC summary at the end |
-| `board_a_freerouting-1.log`, `.dsn`, `.ses` | The router's input, output and log |
+| `board_a_freerouting-1.log`, `.dsn`, `.ses` | The router's input, output and log (written on a run; not committed) |
 
 The last line of the log reads `done in ... s: 0 DRC errors, 0 unconnected` when the board is
 complete. `run_layout.bat` says so too, and exits with an error otherwise.
@@ -82,11 +99,12 @@ script again starts over from the netlist and discards hand edits.
 
 ## Checking the result before ordering
 
-Open each `.kicad_pro` in KiCad 9 and go through this list. The DRC covers the numeric rules; these
+Open each `.kicad_pro` in KiCad 10 and go through this list. The DRC covers the numeric rules; these
 are the things a rule can't see.
 
 - **Inspect > Design Rules Checker**, "Refill all zones" ticked: no errors, nothing unconnected.
-  Silkscreen warnings are fine; look at any that sit on a pad.
+  Warnings are about silkscreen overlap, silkscreen over copper or against the board edge, and
+  (Board B) text height; they're fine, but look at any that sit on a pad.
 - **View > 3D Viewer**: every part present and on the right side; J1, J2 and J3's openings face
   off the board. Board B's U1 is on the back, shown by its outline on the F.Fab/B.Fab layers
   (there's no 3D model for the module).
@@ -99,7 +117,11 @@ are the things a rule can't see.
   bottoms (R46, R48, R50, R52) and C44–C47 return to SNSLO, not to ground.
 - Board A precision island: nothing from the switch nodes nearby; the DRC's 2 mm rule keeps HV
   copper away.
-- Board B: U1's two socket rows on the back, pin 1 (square pad) at the USB-C end nearest the
+- Board A's connector labels: `48 V IN` at J1 and `LED OUT` at J2, large, on both sides, with
+  pin polarity on the back, and clear of the pads.
+- Board B (silkscreen says rev 3): C2 and FB1 beside J1, D1 facing FB1, R11 by the encoder, the
+  front labels clear of pads, and no via within 3.6 mm of H1 or H2.
+- Board B's U1: two socket rows on the back, pin 1 (square pad) at the USB-C end nearest the
   middle of the board; no copper on either side under the antenna end at the right-hand edge.
   Print the board 1:1 (File > Plot, B.Cu, B.SilkS and Edge.Cuts to PDF, mirrored) and lay the
   module on it, pins into the pads, before ordering.
@@ -152,5 +174,7 @@ those, run `python design/build.py` (BOMs, sheet tables and netlists) and then t
 | `board_a_layout.py`, `board_b_layout.py` | Each board's placement, pre-drawn copper, pours and rules |
 | `pcbkit.py` | Building a board from a netlist: footprints, placement, tracks, vias, zones, keep-outs |
 | `route.py` | Freerouting round trip, clean-up, stitching, DRC, previews, fabrication outputs |
-| `kicadlib.py` | Finds KiCad 9's footprint libraries, and this project's own in `lib\` |
-| `run_layout.bat` | Windows launcher: finds KiCad and Java, runs both boards |
+| `kicadlib.py` | Finds KiCad's footprint libraries, and this project's own in `lib\` |
+| `run_layout.bat` | Windows launcher: finds KiCad (default folder or `KICAD_BIN`) and Java, runs both boards |
+| `lib/XTM.pretty/` | This project's own footprint: the ESP32-S3-Zero on its sockets ([notes](lib/XTM.pretty/README.md)) |
+| `out/` | The finished boards for both, as described above |
