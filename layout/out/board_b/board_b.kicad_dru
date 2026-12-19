@@ -5,3 +5,10 @@
 # The copper keep-out under the ESP32-S3-Zero's antenna is a rule area inside U1's footprint
 # (layout/lib/XTM.pretty/ESP32-S3-Zero_Socket), checked by the normal DRC.
 
+
+# Copper clear of the unplated M3 holes. The layout script keeps tracks and vias 3.6 mm from their
+# centres (rule areas); this makes DRC flag anything closer than 0.5 mm to the drill, which the
+# default 0.25 mm hole clearance let through (rev 2 had stitching vias 0.31 mm from the drill).
+(rule "Copper clear of mounting holes"
+  (condition "A.Pad_Type == 'NPTH, mechanical'")
+  (constraint hole_clearance (min 0.5mm)))
