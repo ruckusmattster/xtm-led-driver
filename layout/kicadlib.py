@@ -29,10 +29,15 @@ def _standard_dirs():
     for var in ("KICAD10_FOOTPRINT_DIR", "KICAD9_FOOTPRINT_DIR", "KICAD_FOOTPRINT_DIR"):
         if os.environ.get(var):
             dirs.append(os.environ[var])
+    # the libraries of the KiCad whose Python runs this (bin\python.exe -> share\kicad\footprints),
+    # wherever it is installed
+    dirs.append(os.path.normpath(os.path.join(os.path.dirname(sys.executable), "..", "share", "kicad", "footprints")))
     if sys.platform.startswith("win"):
         pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+        user = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")      # "install for me only"
         for ver in ("10.0", "9.0"):              # KiCad 10 made the committed boards; 9 still works
-            dirs.append(os.path.join(pf, "KiCad", ver, "share", "kicad", "footprints"))
+            for root in (pf, user):
+                dirs.append(os.path.join(root, "KiCad", ver, "share", "kicad", "footprints"))
     elif sys.platform == "darwin":
         dirs.append("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
     else:

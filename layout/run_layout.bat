@@ -18,13 +18,22 @@ set "PAUSE_AT_END="
 echo %CMDCMDLINE% | find /i "/c" >nul && set "PAUSE_AT_END=1"
 set "RC=0"
 
-rem KiCad 10 made the committed boards and is the default; KiCad 9 is used only if 10 isn't there
+rem KICAD_BIN set to kicad-cli.exe or python.exe itself, or with a trailing backslash: use its folder
+if defined KICAD_BIN for %%F in ("%KICAD_BIN%") do if /i "%%~xF"==".exe" set "KICAD_BIN=%%~dpF"
+if defined KICAD_BIN if "%KICAD_BIN:~-1%"=="\" set "KICAD_BIN=%KICAD_BIN:~0,-1%"
+rem KiCad 10 made the committed boards and is the default, installed for all users (Program Files)
+rem or for this user only (AppData\Local\Programs); KiCad 9 is used only if 10 isn't there
 if not defined KICAD_BIN if exist "%ProgramFiles%\KiCad\10.0\bin\python.exe" set "KICAD_BIN=%ProgramFiles%\KiCad\10.0\bin"
-if not defined KICAD_BIN set "KICAD_BIN=%ProgramFiles%\KiCad\9.0\bin"
+if not defined KICAD_BIN if exist "%LOCALAPPDATA%\Programs\KiCad\10.0\bin\python.exe" set "KICAD_BIN=%LOCALAPPDATA%\Programs\KiCad\10.0\bin"
+if not defined KICAD_BIN if exist "%ProgramFiles%\KiCad\9.0\bin\python.exe" set "KICAD_BIN=%ProgramFiles%\KiCad\9.0\bin"
+if not defined KICAD_BIN set "KICAD_BIN=%LOCALAPPDATA%\Programs\KiCad\9.0\bin"
+rem the footprint libraries that came with this KiCad, unless KICAD_FOOTPRINT_DIR says otherwise
+if not defined KICAD_FOOTPRINT_DIR if exist "%KICAD_BIN%\..\share\kicad\footprints" set "KICAD_FOOTPRINT_DIR=%KICAD_BIN%\..\share\kicad\footprints"
 if not exist "%KICAD_BIN%\python.exe" (
     echo KiCad was not found in "%KICAD_BIN%".
     echo Install KiCad 10.0 from https://www.kicad.org/download/windows/ , or set KICAD_BIN to the
-    echo bin folder of your KiCad installation and run this again.
+    echo bin folder of your KiCad installation ^(the folder holding kicad-cli.exe and python.exe^)
+    echo and run this again.
     set "RC=1" & goto end
 )
 rem KiCad's own command-prompt setup, when present, then KiCad's bin folder first on the PATH

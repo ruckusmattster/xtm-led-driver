@@ -32,10 +32,10 @@ KiCad 10**: KiCad 9 won't read files from a newer version.
   API difference KiCad 10 brought (a renamed zone-fill setting) is handled in `pcbkit.py`, so 9.0
   should still work but hasn't been re-run since. Nothing else from KiCad is needed: the scripts
   use its own Python and `kicad-cli`.
-- **Where KiCad is installed.** `run_layout.bat` looks in `%ProgramFiles%\KiCad\10.0\bin`, then
-  `...\9.0\bin`, unless `KICAD_BIN` is set; the footprint search looks under
-  `...\KiCad\10.0\share\kicad\footprints`, then 9.0's, unless `KICAD_FOOTPRINT_DIR` is set. For an
-  install somewhere else, set both first:
+- **Where KiCad is installed.** `run_layout.bat` finds KiCad 10 installed for all users
+  (`%ProgramFiles%\KiCad\10.0\bin`) or for you only (`%LOCALAPPDATA%\Programs\KiCad\10.0\bin`),
+  then KiCad 9 in the same places, and uses the footprint libraries that came with it. For an
+  install anywhere else, set both first (`KICAD_BIN` is the folder holding `kicad-cli.exe`):
 
   ```bat
   set "KICAD_BIN=D:\KiCad\10.0\bin"

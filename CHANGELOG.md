@@ -27,6 +27,8 @@ Layout script (Board A):
   node 23 mm long on two layers, partly under U2's SW pin; now VOUT is the long run, as LAYOUT.md
   already said.
 - `run_layout.bat` and the footprint search look for KiCad 10 first, then 9.
+- They also find a KiCad installed for one user only (`%LOCALAPPDATA%\Programs\KiCad`), take
+  the footprints from the KiCad they run, and accept `KICAD_BIN` pointing at `kicad-cli.exe` itself.
 
 Firmware (Board A, version unchanged):
 
