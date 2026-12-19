@@ -95,6 +95,9 @@ def build(out_dir=None):
     L.blocked.append(Rect(53.3, 35.6, 54.7, 37.0))      # EN's escape via (see prerouted)
     L.blocked.append(Rect(52.6, 32.7, 56.4, 36.6))      # +48V from C20 to C22 (see prerouted)
     L.place("C20", 57.6, 34.8, 270)        # bulk input cap, pad 1 (+48V) up to meet the input trunk
+    # the main buck's NTC beside U2's body on the side away from the switch node, placed by hand
+    # (autoplaced, it landed 10 mm away by the input capacitors)
+    L.place("RT2", 56.8, 40.5, 90)
     L.blocked.append(Rect(58.4, 30.6, 74.0, 33.0))      # the +48V trunk from the input (see prerouted)
     L.blocked.append(Rect(71.2, 30.6, 73.5, 34.7))
 
@@ -126,6 +129,12 @@ def build(out_dir=None):
     L.place("NT1", mid, 42.55, 90)         # SRC2 bar mid-point -> SNSHI2
     L.place("NT2", mid, 46.25, 270)        # GND bar mid-point -> SNSLO2
     L.place("R110", 40.6, 43.2, 0)         # cathode tap: pad 1 on the tab copper, pad 2 toward the MCU
+    # Q1's NTC, placed by hand: the autoplacer, kept out of the tab copper, had put it 19 mm away.
+    # Just below Q1's body, 0.8 mm (pad to copper) clear of the tab copper's west edge, over the L4
+    # heat spreader (x 22-41). Pad 2 (GND) faces west to a via outside the spreader (see prerouted),
+    # pad 1 (NTC1) faces the copper and leaves north-west under Q1's source pin
+    L.place("RT1", 24.0, 56.6, 180)
+    L.blocked.append(Rect(18.8, 56.0, 25.5, 57.2))      # RT1, its GND track and via
     L.blocked.append(Rect(26.0, 44.6, 41.0, 59.4))      # CATHODE copper
     L.blocked.append(Rect(6.4, 46.2, 9.6, 47.8))        # the ladder's ground vias
 
@@ -160,10 +169,11 @@ def build(out_dir=None):
     A(["C24", "C25", "C26", "C27", "C28"], Rect(61.4, 42.0, 69.0, 59.4), anchor_pad={r: ("L2", "2") for r in
                                                                                  ("C24", "C25", "C26", "C27", "C28")})
     A(["D2"], Rect(56.5, 36.0, 70.0, 47.0), anchor_pad={"D2": ("C24", "1")})
-    A(["R12", "C29", "R17", "TP5"], Rect(56.0, 29.0, 70.6, 47.0), near=("C24", "1"))
-    A(["R13", "R14", "C30", "R15"], Rect(44.8, 38.0, 51.0, 47.0), near=("U2", "5"))
+    # the whole feedback network at U2's FB pin, R12 included, so the FB node stays a few mm long and
+    # the long run is VOUT to R12's top (TI's layout guidance); C29 is R12's feed-forward footprint
+    A(["R13", "R12", "C29", "R14", "C30", "R15"], Rect(44.8, 38.0, 51.0, 47.0), near=("U2", "5"))
+    A(["R17", "TP5"], Rect(56.0, 29.0, 70.6, 47.0), near=("C24", "1"))
     A(["R10", "R11", "R16"], Rect(44.8, 29.0, 62.0, 38.0), near=("U2", "2"))
-    A(["RT2"], Rect(56.0, 29.0, 70.6, 47.0), near=("U2", "1"))
     A(["TP10"], buck, near=("R15", "2"))
     A(["R18", "C31"], mcu, anchor_pad={"R18": ("U1", "8"), "C31": ("U1", "8")})
 
@@ -175,11 +185,12 @@ def build(out_dir=None):
     A(["C4"], Rect(80.0, 7.5, 89.4, 13.0), anchor_pad={"C4": ("U3", "3")})
     A(["R3", "R4", "R5"], Rect(76.0, 17.9, 89.4, 29.0), near=("U3", "2"))
     A(["R6", "R7"], Rect(71.0, 7.0, 80.0, 14.0), near=("U3", "5"))
+    A(["RT3"], Rect(74.0, 17.9, 89.4, 29.0), near=(82.0, 18.5))      # just below U3, not by the LDOs
     A(["C6", "C7", "C8"], Rect(48.0, 11.0, 62.0, 26.0), anchor_pad={r: ("L3", "2") for r in ("C6", "C7", "C8")})
     A(["U5"], Rect(46.5, 18.0, 62.0, 29.0), near=("L3", "2"))
     A(["C13", "C14"], aux, anchor_pad={"C13": ("U5", "2"), "C14": ("U5", "2")})
     A(["FB2", "C79"], Rect(46.5, 10.8, 62.0, 18.0), near=("J3", "1"))
-    A(["RT3", "TP2", "TP4"], aux, near=(66.0, 26.0))
+    A(["TP2", "TP4"], aux, near=(66.0, 26.0))
 
     # MCU
     A(["C70"], mcu, anchor_pad={"C70": ("U1", "1")})
@@ -235,7 +246,6 @@ def build(out_dir=None):
     for k in range(4):
         A([f"Q{5 + k}", f"R{72 + k}"], clamps, anchor_pad={f"Q{5 + k}": (f"R{68 + k}", "2"),
                                                           f"R{72 + k}": (f"R{68 + k}", "2")})
-    A(["RT1"], sinks, near=("Q1", "2"))
 
     for f in ("FID1", "FID2", "FID3"):
         if f not in L.placed:
@@ -328,6 +338,11 @@ def prerouted(L):
     gx, gy = L.pad_xy("R102", "4")
     for dx, dy in ((-0.7, -0.6), (0.7, -0.6), (-0.7, 0.6), (0.7, 0.6)):
         L.via("GND", gx + dx, gy + dy)
+    # RT1's ground: west to a via at x 19.4, clear of the L4 heat spreader (x >= 22) and of the
+    # no-GND-via area around the tab copper (x 20-42), where the fan-out can't reach it
+    gx, gy = L.pad_xy("RT1", "2")
+    L.track("GND", [(gx, gy), (19.4, gy)], 0.4)
+    L.via("GND", 19.4, gy)
     cathode_copper(L)
     # L2 is a solid GND plane; it goes in before routing so the router sees it as a plane
     # (a 'power' layer without a plane blocks every via)

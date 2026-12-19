@@ -151,7 +151,7 @@ been measured on hardware yet.
 | Input | 48 V DC (43.2–52.8 V) from a Mean Well LRS-100-48; about 45 W at full output |
 | LED voltage | 3.5 V floor to 38 V usable, 40.4 V hard ceiling |
 | Protection | Shorted LED (every sink clamped within 80–220 µs), open LED, undervoltage, four temperature sensors with derating, DAC read-back, watchdog, 3 A fuse, TVS on input and output |
-| Link loss | Board A blinks twice and settles at 20% if Board B goes quiet; planned restarts hold the level |
+| Link loss | Board A blinks twice and drops to 20% (or stays where it is if already lower) if Board B goes quiet; planned restarts hold the level |
 | Control | Home Assistant (ESPHome native API), encoder with push, sync button and a header for a panel-mount button |
 | Group sync | ESP-NOW broadcast, fixture to fixture, HMAC-SHA256 authenticated; no router or HA in the path |
 

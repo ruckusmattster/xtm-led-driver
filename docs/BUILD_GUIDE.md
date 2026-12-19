@@ -43,7 +43,7 @@ Appendices: [A. Connectors and pinouts](#appendix-a-connectors-and-pinouts) ·
 | Item | Notes |
 | --- | --- |
 | Board A (driver) | 90 × 60 mm, 4 layers, 206 parts. Takes 48 V, drives the LED |
-| Board B (controller) | 60 × 45 mm, 2 layers, 42 parts, one of them a plug-in Waveshare ESP32-S3-Zero-M |
+| Board B (controller) | 60 × 45 mm, 2 layers, 43 parts, one of them a plug-in Waveshare ESP32-S3-Zero-M |
 | A 10-way ribbon cable | Up to about 0.5 m (good to 1 m), IDC sockets on both ends |
 | Mean Well LRS-100-48 | The isolated 48 V supply, mounted separately with a fused, switched IEC inlet |
 | Xicato XTM19803050CCA | On its own heatsink (the design assumes the LED is always adequately cooled) |
@@ -186,7 +186,7 @@ The current design gives:
 
 ```text
 Board A (driver): 206 parts, 96 nets, 0 ERC errors, 0 warnings
-Board B (controller): 42 parts, 32 nets, 0 ERC errors, 0 warnings
+Board B (controller): 43 parts, 32 nets, 0 ERC errors, 0 warnings
 ```
 
 `calc.py` reproduces `design/calc_output.txt`: the setpoint chain, the buck's feedback network
@@ -460,7 +460,7 @@ All SMD parts are on the top side. C29 (22 pF) is **not fitted**: its footprint 
    - **Q1** NDT3055L (SOT-223): the tab is the drain, on the big copper area.
    - **R102** WSK2512: four terminals, pads 1 and 4 carry current, 2 and 3 sense. It only fits one
      way round electrically, so check it against the footprint.
-   - **D1** SMBJ58A and **D2** SMBJ43A: cathode band to the marked end. **D3** BAV199 (SOT-23).
+   - **D1** SMBJ51A and **D2** SMBJ43A: cathode band to the marked end. **D3** BAV199 (SOT-23).
    - **C1** electrolytic: polarity to the silkscreen.
    - **R90–R99:** the ten 10 Ω 0.1% resistors of the channel-2 ladder.
    - **0.1% resistors** in their right places: 12.0k (R45, R47, R49, R51), 1.00k (R46, R48, R50,
@@ -680,7 +680,10 @@ thermal pad). Lowering the full-current headroom (`set 7 0.8`) also takes about 
    run `esphome run xtm-1.yaml` in `firmware/board-b`. If the port doesn't appear, unplug it, hold
    its **BOOT** button while plugging it back in, and run the command again.
 2. Plug the module into Board B's sockets (USB-C end toward the middle of the board), connect the
-   ribbon, and power Board A. The status LED is green for 2 s, then goes dark.
+   ribbon, and power Board A. The status LED is green for 2 s, then goes dark. Check that green
+   (at start-up) and blue (press sync once to lead, again to stop) are clearly visible. They're
+   3.1 V LEDs on 3.3 V through 220 Ω (R16, R17), so their brightness depends on each part's
+   forward voltage; if either is too dim, change its resistor to 47–100 Ω.
 
 > [!WARNING]
 > Never plug USB into the module while it's in Board B with the ribbon connected. Its 5V pin is
@@ -690,8 +693,8 @@ thermal pad). Lowering the full-current headroom (`set 7 0.8`) also takes about 
 **Pass:** Home Assistant shows the fixture with Driver link on; a 50% turn-on with a 2 s
 transition fades in; the knob steps and the push toggles.
 
-**Link loss:** unplug the ribbon with the light on. **Pass:** after 1.5 s the light blinks twice
-and settles at 20%; plugged back in, it returns to its level within about a second.
+**Link loss:** unplug the ribbon with the light on, above 20%. **Pass:** after 1.5 s the light
+blinks twice and settles at 20%; plugged back in, it returns to its level within about a second.
 
 Then calibrate, then check for flicker.
 
@@ -822,8 +825,9 @@ flowchart LR
 
 **The supply.** Mount the LRS-100-48 on its own, with a fused, switched IEC inlet; earth its FG
 terminal (it's a Class I supply) and cover its terminals. Leave its output at 48 V: the buck's
-timing margins assume at least 48 V in. Wire its +V and −V to Board A's J1 (pin 1 **+48V**, pin 2
-**GND**) with 18 or 20 AWG. Only the supply's case is earthed: Board A's holes are unplated and
+timing margins assume at least 48 V in, and D1 (SMBJ51A) is rated to stand off only 51 V: check
+the output with a meter, and never trim it above 51 V. Wire its +V and −V to Board A's J1 (pin 1
+**+48V**, pin 2 **GND**) with 18 or 20 AWG. Only the supply's case is earthed: Board A's holes are unplated and
 the 48 V side, the LED and its heatsink all stay floating, which keeps the heatsink's capacitance
 out of the LED's ripple path.
 
@@ -902,7 +906,7 @@ channel) and have the same `sync_key`.
 | --- | --- |
 | Both boards (power-up) | The light's saved state fades in over 1 s |
 | Board B, planned (OTA, restart button) | Board A holds the level; nothing visible |
-| Board B, crash or ribbon unplugged | After 1.5 s Board A blinks twice and settles at 20% (the link-loss level); Board B restores the previous level when it's back |
+| Board B, crash or ribbon unplugged | After 1.5 s Board A blinks twice and drops to 20% (the link-loss level), or stays where it is if already lower; Board B restores the previous level when it's back |
 | Board A | Board B sends its level again over 1 s |
 
 ### Updating firmware later

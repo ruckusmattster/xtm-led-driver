@@ -293,6 +293,12 @@ Nothing here has run on hardware yet: the figures come from the simulated board.
 - **The learned table is only as good as the simulation's LED.** It models the module's forward
   voltage as the datasheet's curve shifted and tilted; a real module's shape at the bottom of the
   range, and C60's real value, are the first things to check at bring-up (`vf` after a few fades).
+- **A settings save pauses protection for up to 40 ms.** Erasing the parameter page (22 ms typical,
+  40 ms worst case) stalls every fetch from the G431's single flash bank, and `hw_flash_store()`
+  masks interrupts for it anyway. The 4 kHz tick and the comparator's short trip wait it out. Saves
+  only happen with the light off, or below 10 mA with no fade running, so a short during one puts
+  at most about 0.4 W into a sink, and the DAC holds the light steady meanwhile. A link frame
+  arriving then may be lost; Board B's resends cover it.
 
 ## Not written yet
 

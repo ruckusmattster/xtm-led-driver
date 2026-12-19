@@ -1,14 +1,14 @@
 @echo off
 setlocal EnableExtensions
 rem ---------------------------------------------------------------------------------------------
-rem  Lay out the XTM driver boards with KiCad 9 and Freerouting.
+rem  Lay out the XTM driver boards with KiCad 10 and Freerouting.
 rem
 rem    run_layout.bat                         both boards: place, route, pour, check, export
 rem    run_layout.bat board_b                 one board
 rem    run_layout.bat board_a --stage place   one board, with any make_board.py options
 rem    run_layout.bat board_a --stage export  after editing the board in KiCad: check and export
 rem
-rem  Needs KiCad 9.0 (default install folder, or set KICAD_BIN to its bin folder) and a Java 21
+rem  Needs KiCad 10.0 (default install folder, or set KICAD_BIN to its bin folder) and a Java 21
 rem  runtime (java on the PATH, or set JAVA to java.exe). Results go to out\board_a and out\board_b,
 rem  each with a _run.log. See README.md.
 rem ---------------------------------------------------------------------------------------------
@@ -18,11 +18,13 @@ set "PAUSE_AT_END="
 echo %CMDCMDLINE% | find /i "/c" >nul && set "PAUSE_AT_END=1"
 set "RC=0"
 
+rem KiCad 10 made the committed boards and is the default; KiCad 9 is used only if 10 isn't there
+if not defined KICAD_BIN if exist "%ProgramFiles%\KiCad\10.0\bin\python.exe" set "KICAD_BIN=%ProgramFiles%\KiCad\10.0\bin"
 if not defined KICAD_BIN set "KICAD_BIN=%ProgramFiles%\KiCad\9.0\bin"
 if not exist "%KICAD_BIN%\python.exe" (
-    echo KiCad 9 was not found in "%KICAD_BIN%".
-    echo Install KiCad 9.0 from https://www.kicad.org/download/windows/ , or set KICAD_BIN to the
-    echo bin folder of your KiCad 9 installation and run this again.
+    echo KiCad was not found in "%KICAD_BIN%".
+    echo Install KiCad 10.0 from https://www.kicad.org/download/windows/ , or set KICAD_BIN to the
+    echo bin folder of your KiCad installation and run this again.
     set "RC=1" & goto end
 )
 rem KiCad's own command-prompt setup, when present, then KiCad's bin folder first on the PATH

@@ -14,7 +14,7 @@ Comment,Designator,Footprint,LCSC Part #,JLC class,Loading fee note
 2.2nF C0G,"C52,C53,C54,C55",C_0603_1608Metric,,Extended (expected; pick the part in JLC's BOM tool),~$3 per unique part per order (Economic PCBA)
 1nF C0G,"C56,C57,C58,C59,C61",C_0603_1608Metric,,Basic (expected; pick the part in JLC's BOM tool),none (Economic PCBA)
 22nF 100V C0G,C60,C_1206_3216Metric,,-,not placed by JLC
-SMBJ58A,D1,D_SMB,C157526,Extended,~$3 per unique part per order (Economic PCBA)
+SMBJ51A,D1,D_SMB,C1977356,Extended,~$3 per unique part per order (Economic PCBA)
 SMBJ43A,D2,D_SMB,C315993,Extended,~$3 per unique part per order (Economic PCBA)
 BAV199,D3,SOT-23,C40919,Extended,~$3 per unique part per order (Economic PCBA)
 green,D4,LED_0603_1608Metric,C12624,Extended,~$3 per unique part per order (Economic PCBA)

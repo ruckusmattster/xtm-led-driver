@@ -33,7 +33,7 @@ number comes from [`design/calc.py`](../design/calc.py) (output in
 | Load | Xicato XTM19803050CCA: 1.4 A rated (1.5 A with tolerance), V_f 28.6 / 29.9 / 36.0 V (min / typ / max at 1.4 A over 20–90 °C), ±10% flux |
 | Draw at full output | About 45 W typical, 54 W worst case: 41–49% of the supply's rating |
 | Board A | 90 × 60 mm, 4 layers, 206 parts, 96 nets |
-| Board B | 60 × 45 mm, 2 layers, 42 parts, 32 nets |
+| Board B | 60 × 45 mm, 2 layers, 43 parts, 32 nets |
 
 The LED current is set entirely by four linear sinks under the LED's cathode. The buck only
 supplies the voltage they need, set by the MCU ahead of every change in current.
@@ -44,7 +44,7 @@ supplies the voltage they need, set by the MCU ahead of every change in current.
 
 | Block | Parts and values | Why |
 | --- | --- | --- |
-| Input | J1 Phoenix MSTBA 2,5/2-G-5,08 (pin 1 +48 V). F1 Littelfuse 0452003.MRL, 3 A slow-blow. D1 SMBJ58A. C1 47 µF 100 V electrolytic, 10 × 10.2 mm | F1 protects the wiring below the supply's hiccup threshold; D1 clamps surges and conducts on reverse polarity so F1 or the supply's hiccup takes over; C1 damps the supply leads |
+| Input | J1 Phoenix MSTBA 2,5/2-G-5,08 (pin 1 +48 V). F1 Littelfuse 0452003.MRL, 3 A slow-blow. D1 SMBJ51A (56.7 V min breakdown, 82.4 V max clamp). C1 47 µF 100 V electrolytic, 10 × 10.2 mm | F1 protects the wiring below the supply's hiccup threshold; D1 clamps surges below the LMR38020s' 85 V absolute maximum (the SMBJ58A first chosen clamps at up to 93.6 V) and conducts on reverse polarity so F1 or the supply's hiccup takes over; its 51 V standoff means the supply stays trimmed to 48 V; C1 damps the supply leads |
 | 48 V monitor | 100k / 6.2k with 10 nF, to PB0 | 52.8 V reads 3.08 V |
 | Aux buck U3 | LMR38020FDDAR at 500 kHz: RT 52.3k, FB 100k / 22.1k (5.53 V), EN 280k / 10k from VIN, BOOT 100 nF. L3 SRR1260-150M (15 µH). In: 4.7 µF 100 V 1210 + 100 nF. Out: 3 × 22 µF 25 V 1206 | Starts at about 36 V (31.9–40.6 V over the EN tolerance); the same part as the main buck |
 | +5VA | TPS7A2050PDBVR from 5.5 V | DAC, op-amp and the zero-bias source |
@@ -177,7 +177,7 @@ floor. There is no last step to see.
 *Sheet A6.* STM32G431CBU6 (Cortex-M4F, 170 MHz from the internal HSI16). The full pin map is in
 the [build guide's appendix](BUILD_GUIDE.md#appendix-a-connectors-and-pinouts). Each VDD pin and
 VBAT has 100 nF, with one 4.7 µF bulk; VDDA and VREF+ have 1 µF + 100 nF behind a ferrite. Four
-NTCs (at the channel-1 FET, the main buck, the aux rails and the precision section) feed the
+NTCs (just below the channel-1 FET over its heat spreader, beside the main buck, below the aux buck, and at the precision island's east edge) feed the
 thermal limits. J4 is ST's STDC14 connector for the STLINK-V3MINIE, which also carries the
 calibration console on its virtual COM port.
 
@@ -211,6 +211,10 @@ over the enclosure air.
   39 vias between), taken at 50 °C/W, its junction runs about 82 °C over the air: about 127 °C in
   45 °C air, against a 150 °C limit. (onsemi rates it at 42 °C/W on 6.5 cm² of 2 oz copper and
   95 °C/W on 0.4 cm².)
+- **Channel-2 FET:** Q2 (2N7002BK, SOT-23) can sit at up to 160 mA with about 0.85 V across it
+  inside the 140–160 mA band: 0.14 W. Its drain is tied into the same tab copper, which is cool
+  at that level because Q1 carries little, so its junction runs roughly 25–30 °C over the board:
+  about 95 °C in 45 °C air. No NTC sees it.
 - **If it runs hot:** 0.8 V of headroom instead of 1.0 V at full current saves 0.28 W; a
   100 × 70 mm outline would take about 5 °C off the board's rise.
 
@@ -252,7 +256,7 @@ The layout rules, in full, are [`hardware/LAYOUT.md`](../hardware/LAYOUT.md). In
 | Path | Current | As laid out |
 | --- | --- | --- |
 | +48V_RAW, J1 → F1 | 1.5 A | 2 mm, drawn |
-| +48V, F1 → the bucks; VOUT | 1.5 A | 0.6 mm, routed (IPC-2221 minimum 0.53 mm) |
+| +48V, F1 → the bucks; VOUT | 1.5 A | 0.6 mm, routed (IPC-2221 minimum 0.53 mm); 0.8 mm for the drawn trunk to C20, then 0.4 mm for the last ~5 mm to U2's VIN, between C22's GND pad and EN's via (about 1 A there, under 10 °C rise) |
 | CATHODE, J2 → Q1 | 1.5 A | The tab copper |
 | SRC1, Q1 → R102 | 1.5 A | 1.5 mm, drawn; four vias at R102's ground end |
 | +5V5 rails | 0.6 A | 0.5 mm |

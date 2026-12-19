@@ -18,6 +18,9 @@ static int ring_put(ring_t *r, uint8_t b)
     if (next == r->tail)
         return 0;
     r->buf[r->head] = b;
+    /* buf[] isn't volatile: without the barrier the compiler may move the byte's store past the
+     * head update, and the interrupt on the other side would read a stale byte */
+    __asm volatile("" ::: "memory");
     r->head = next;
     return 1;
 }
@@ -26,7 +29,9 @@ static int ring_get(ring_t *r)
 {
     if (r->head == r->tail)
         return -1;
+    __asm volatile("" ::: "memory");      /* read the byte only after seeing head move */
     uint8_t b = r->buf[r->tail];
+    __asm volatile("" ::: "memory");      /* and before giving its slot back */
     r->tail = (uint16_t)((r->tail + 1u) % sizeof(r->buf));
     return b;
 }
