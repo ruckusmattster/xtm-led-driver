@@ -1,7 +1,9 @@
 # Board A firmware (STM32G431CBU6)
 
 Bare-metal C on ST's LL drivers. Runs the four sinks, the tracking buck, fades, crossovers,
-headroom, protection, the link to Board B and a calibration console.
+headroom, protection, the link to Board B and a calibration console. This is **firmware 1.2**
+(see the [changelog](../../CHANGELOG.md)); it builds and passes its host tests in CI, but it has
+**never run on hardware**.
 
 ## Layout
 
@@ -15,22 +17,25 @@ headroom, protection, the link to Board B and a calibration console.
 | `src/core/` | Portable logic with host tests: brightness curve and light matching, channel calibration and blend, fade engine, LED model, framing, parameter storage format |
 | `src/hw/` | Everything that touches a register |
 | `third_party/` | CMSIS core, the G4 device header and startup file, and the LL headers, with their licences (`VERSIONS.txt` records the upstream commits) |
-| `tests/` | Host tests for `src/core` |
+| `tests/` | Host tests: `test_core` (the portable logic), `test_link` (the link code, at several uptimes) and `test_control` (the controller against a simulated board, `sim_board.h`) |
 | `tools/calibrate.py` | Current and light calibration over the console |
+| `tools/flicker.py` | Flicker figures from a photodiode capture (steady levels and fades); needs numpy |
 
 ## Build
 
 Needs CMake 3.20 or later, Ninja or Make, and `arm-none-eabi-gcc` 12 or later. The Arm GNU
-Toolchain or the xPack build both work; the firmware was compiled here with xPack GCC 14.2.1.
+Toolchain or the xPack build both work. CI uses Ubuntu 24.04's `gcc-arm-none-eabi` and
+`libnewlib-arm-none-eabi` packages (GCC 13.2.1), and uploads `board_a.elf`, `.bin` and `.hex` as
+a build artifact.
 
 ```sh
 cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
 cmake --build build
 ```
 
-That gives `build/board_a.elf`, `.bin` and `.hex`, about 62 KB of the 126 KB available depending on
-the toolchain. The last
-2 KB page of flash holds the calibration and settings.
+That gives `build/board_a.elf`, `.bin` and `.hex`: 61.7 KB of the 126 KB of code flash and 7.4 KB
+of the 32 KB of RAM with GCC 13.2.1 (the size shifts a little with the toolchain). The last 2 KB
+page of flash holds the calibration and settings.
 
 If the toolchain isn't on your PATH, add `-DARM_TOOLCHAIN_DIR=/path/to/toolchain/bin` to the first command.
 
@@ -40,6 +45,11 @@ Host tests (any C compiler; they run under AddressSanitizer):
 make -C tests                   # all three: test_core, test_link, test_control
 tests/test_control open short   # some of the controller's groups
 ```
+
+That is 97,194 checks on the core, 85 on the link code and 135 on the controller, with no
+failures. `test_control` runs every group by default; name groups to run only those (`starts`,
+`open`, `intermittent`, `short`, `bad_table`, `fault_levels`, `retries`, `shapes`, `fast_fades`,
+`misc`, `review`).
 
 `test_control` runs the controller against a simulated board (`tests/sim_board.h`): see
 [the firmware reference](../../docs/FIRMWARE.md#board-a-tests).

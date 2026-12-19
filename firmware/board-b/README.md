@@ -4,6 +4,10 @@ Board B is an ESPHome device. A local external component, `xtm_driver`, talks to
 the ribbon UART, exposes the fixture to Home Assistant as a dimmable light, reads the knob,
 and runs the ESP-NOW group sync.
 
+The firmware has been built and tested on a PC and in CI, and **has never run on a Board B**:
+nothing has been fabricated yet (see [STATUS.md](../../STATUS.md)). It doesn't depend on which
+Board B revision you build; the board is at rev 3 ([changelog](../../CHANGELOG.md)).
+
 ## Layout
 
 | Path | What |
@@ -21,6 +25,7 @@ and runs the ESP-NOW group sync.
 ## Build and flash
 
 Needs ESPHome 2026.9.0 or later (Python 3.12 or later): `pip install esphome`, or `uv tool install esphome`.
+CI builds with exactly `esphome==2026.9.0`; use that if a newer release changes something.
 
 ```sh
 cp secrets.yaml.example secrets.yaml      # then edit it
@@ -38,8 +43,10 @@ Never plug USB into the module while it's in Board B with the ribbon from Board 
 its 5V pin is its USB supply, so Board A's 5.5 V would push back into the computer. For USB logs
 in place, unplug the ribbon first; the module then runs from USB, with no link to Board A.
 
-Each fixture needs its own API key in `secrets.yaml` (it also encrypts OTA updates). All
-fixtures share `sync_key`.
+Each fixture needs its own API key in `secrets.yaml` (`xtm1_api_key` to `xtm4_api_key`; it also
+encrypts OTA updates), and `xtm-1.yaml` to `xtm-4.yaml` pick theirs up. All fixtures share
+`sync_key` (12 to 64 characters). `secrets.yaml.example` shows how to generate each key, and
+`secrets.yaml` is git-ignored: never commit it.
 
 ## What it does
 
@@ -109,7 +116,8 @@ cost of Home Assistant and over-the-air updates (reflash with the module out, ov
 ## Tests
 
 ```sh
-make -C tests                        # unit tests: link client and sync (ASan/UBSan)
+make -C tests                        # unit tests: link client and sync (ASan/UBSan), 89 checks;
+                                     # first checks the protocol files still match Board A's
 
 cd tests/host                        # ESPHome's Linux build against a simulated Board A
 esphome compile --only-generate xtm-host.yaml
@@ -122,9 +130,11 @@ python3 check_sync_glue.py           # type-checks the ESP-NOW glue against ESPH
 buttons, a lost frame, a Board A reset, a Board A fallback, link silence, planned and
 unplanned restarts of Board B, and power-up restore.
 
-What could not be run here: the ESP32-S3 build itself (`esphome compile xtm-1.yaml`), because
-it downloads the toolchain from the PlatformIO registry. The component sources are the same
-ones compiled and tested in the host build above. Run that compile first.
+CI ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) runs all of this on every push
+and then compiles the real ESP32-S3 image (`esphome compile xtm-1.yaml`, with throwaway secrets)
+and uploads `firmware.factory.bin` as a build artifact. To build it yourself, fill in
+`secrets.yaml` and run `esphome compile xtm-1.yaml`; the first build downloads the PlatformIO
+toolchain, so it takes a while.
 
 ## Not included
 
